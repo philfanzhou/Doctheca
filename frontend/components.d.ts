@@ -23,7 +23,6 @@ declare module 'vue' {
     ElSelect: typeof import('element-plus/es')['ElSelect']
     ElSwitch: typeof import('element-plus/es')['ElSwitch']
     Sidebar: typeof import('./src/components/Sidebar.vue')['default']
-    StatCard: typeof import('./src/components/StatCard.vue')['default']
     StatusStrip: typeof import('./src/components/StatusStrip.vue')['default']
     Topbar: typeof import('./src/components/Topbar.vue')['default']
   }

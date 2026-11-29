@@ -44,25 +44,3 @@ export function getProblemDetailsTitle(response: ResponseLike | undefined): stri
   const title = data && typeof data === 'object' ? (data as { title?: unknown }).title : undefined
   return typeof title === 'string' && title.length > 0 ? title : null
 }
-
-export function getDocErrorMessage(error: unknown): string {
-  if (error && typeof error === 'object' && 'isAxiosError' in error) {
-    const axiosError = error as unknown as { response?: ResponseLike; message: string }
-    const data = axiosError.response?.data as { message?: string } | undefined
-    // Priority: business `message` → fixed problem+json `title` → axios message → fallback.
-    if (data?.message) {
-      return data.message
-    }
-    const problemTitle = getProblemDetailsTitle(axiosError.response)
-    if (problemTitle) {
-      return problemTitle
-    }
-    return axiosError.message
-  }
-
-  if (error instanceof Error) {
-    return error.message
-  }
-
-  return 'An unknown error occurred'
-}
