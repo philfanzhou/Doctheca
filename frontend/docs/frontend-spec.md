@@ -72,7 +72,7 @@ The Doctheca admin console logs in with the SignaCore bootstrap administrator ac
 ### 4.2 OverviewPage (Overview, new)
 
 - **Data source**: `client.listDocumentFiles(1, 100)` + `client.listDocumentParses(1, 100)` fetched concurrently
-- **4 stat cards** (`StatCard.vue`): total documents, parsing, parsed, parse failed; numbers count up over 0.9s cubic ease-out
+- **4 stat cards** (hand-written markup in `OverviewPage.vue`): total documents, parsing, parsed, parse failed; numbers count up over 0.9s cubic ease-out
 - **Parse-status donut** (`ChartDonut.vue`): 4 segments (parsed/unparsed/parsing/failed), stroke-dasharray drawing animation 0.9s, staggered 0.12s per segment; the center shows the total count
 - **Parse-throughput line chart** (`ChartLine.vue`): parse tasks completed in the last 30 days (bucketed by parses.parsedAt), Catmull-Rom smoothed curve, stroke-dashoffset drawing animation 1.1s
 - **Recent uploads feed**: the first 5 document records; clicking a row uses the injected `openDocDetail(f.id)` to enter the detail page
@@ -193,7 +193,7 @@ Import order in `main.ts` (later imports override earlier ones):
 | Cards (`.card` / `.hoverable` / `.card-head` / `.card-title` / `.card-sub`) | Hand-written SCSS classes |
 | Tables (`table.data-table` / `.table-wrap`) | Hand-written native `<table>` + SCSS |
 | Badges (`.badge.gray/green/amber/red/blue/indigo` + `.dot` + `.pulse`) | Hand-written SCSS classes |
-| Strip / Stat / Feed | Hand-written SCSS classes (used by components such as `StatusStrip.vue` / `StatCard.vue`) |
+| Strip / Stat / Feed | Hand-written SCSS classes (used by components such as `StatusStrip.vue` and the stat cards in `OverviewPage.vue`) |
 | Drawer (`AppDrawer.vue` + `.drawer` + `.overlay`) | Teleport + hand-written SCSS, spring entrance 0.3s |
 | Toast (`AppToast.vue` + `.toast` + `useToast`) | Teleport + global singleton, success/error states, spring entrance 0.3s |
 | Charts (`ChartLine.vue` / `ChartDonut.vue`) | Native SVG, stroke-dashoffset/dasharray drawing animation; `ChartLine`'s `labels` are HTML/SVG-escaped before being spliced into the SVG |
@@ -229,7 +229,7 @@ The client is split into multiple modules by domain; views import the functions 
 | `services/parseApi.ts` | Parse records: list, delete, export Markdown/HTML |
 | `services/searchApi.ts` | Search test: searchTest |
 | `services/exportApi.ts` | Export downloads: Markdown / HTML blob download helpers |
-| `services/error.ts` | `getDocErrorMessage` |
+| `services/error.ts` | `getProblemDetailsTitle` (the fixed title of an `application/problem+json` response; used by `httpClient.ts`) |
 
 | Method | Endpoint | Description |
 |------|------|------|
