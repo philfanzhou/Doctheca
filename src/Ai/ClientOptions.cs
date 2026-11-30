@@ -31,8 +31,8 @@ public abstract class ClientOptions
     public int TimeoutSeconds { get; set; } = 60;
 
     /// <summary>
-    /// Maximum retry attempts (in addition to the initial call).
-    /// Default: 2 (total 3 attempts).
+    /// Maximum call attempts, including the first one.
+    /// Default: 2 (one retry).
     /// </summary>
     public int MaxRetries { get; set; } = 2;
 }

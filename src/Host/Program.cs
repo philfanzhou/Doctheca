@@ -269,7 +269,6 @@ using (serviceLogContext.BeginScope(app.Logger))
         "Document audio: Available={Available}, Reason={Reason}",
         documentAudioStatus.Available,
         documentAudioStatus.Reason ?? "(none)");
-    app.Logger.LogInformation("OpenSearch: {Url}", builder.Configuration["OpenSearch:Url"] ?? "(not configured)");
 
     var structaDocConfig = builder.Configuration.GetSection(StructaDocOptions.SectionName).Get<StructaDocOptions>()
         ?? new StructaDocOptions();

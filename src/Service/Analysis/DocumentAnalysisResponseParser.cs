@@ -62,16 +62,7 @@ internal static class DocumentAnalysisResponseParser
         var trimmed = response.Trim();
 
         // Remove markdown code block wrapper if present
-        if (trimmed.StartsWith("```json", StringComparison.OrdinalIgnoreCase))
-        {
-            var start = trimmed.IndexOf('\n');
-            var end = trimmed.LastIndexOf("```");
-            if (start >= 0 && end > start)
-            {
-                trimmed = trimmed[(start + 1)..end].Trim();
-            }
-        }
-        else if (trimmed.StartsWith("```"))
+        if (trimmed.StartsWith("```", StringComparison.Ordinal))
         {
             var start = trimmed.IndexOf('\n');
             var end = trimmed.LastIndexOf("```");

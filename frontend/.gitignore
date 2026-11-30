@@ -8,4 +8,3 @@ dist
 *.vue.js
 # Transpiled JS copies alongside TS sources
 src/main.js
-src/services/docApi.js
