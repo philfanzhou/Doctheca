@@ -23,10 +23,9 @@ public static class AdminOidcRegistration
 {
     public static IServiceCollection AddAdminOidc(
         this IServiceCollection services,
-        IConfiguration configuration,
-        IHostEnvironment environment)
+        IConfiguration configuration)
     {
-        var settings = AdminOidcSettings.Read(configuration, environment);
+        var settings = AdminOidcSettings.Read(configuration);
         services.AddSingleton(settings);
         // Hosting diagnostics log raw query strings before the application middleware runs,
         // including callbacks rejected because hosted-login configuration is unavailable. The

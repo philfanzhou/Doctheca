@@ -105,8 +105,8 @@ builder.Services.Configure<Microsoft.AspNetCore.Http.Features.FormOptions>(optio
 
 // Missing trust never enables an alternative identity source. Full configurations retain
 // the common strict JWT validation; missing ones register a rejecting Bearer scheme.
-builder.Services.AddAdminAuthentication(builder.Configuration, builder.Environment);
-builder.Services.AddAdminOidc(builder.Configuration, builder.Environment);
+builder.Services.AddAdminAuthentication(builder.Configuration);
+builder.Services.AddAdminOidc(builder.Configuration);
 
 var fallbackConnectionString = builder.Configuration.GetConnectionString("Default");
 var connectionString = SharedPostgreSqlConnectionStringFactory.BuildOrFallback(builder.Configuration, fallbackConnectionString)

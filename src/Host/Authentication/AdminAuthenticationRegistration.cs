@@ -13,7 +13,7 @@ namespace Doctheca.Host.Authentication;
 internal static class AdminAuthenticationRegistration
 {
     internal static IServiceCollection AddAdminAuthentication(this IServiceCollection services,
-        IConfiguration configuration, IHostEnvironment environment)
+        IConfiguration configuration)
     {
         var required = new[] { "IdentityService:Authority", "IdentityService:Issuer", "IdentityService:Audience" };
         if (required.Any(key => string.IsNullOrWhiteSpace(configuration[key])))
@@ -41,7 +41,7 @@ internal static class AdminAuthenticationRegistration
                 // host's forwarding scheme, so a verified Bearer header is served by the host's
                 // JwtBearer handler and everything else by the cookie session.
                 policy.AddAuthenticationSchemes(JwtBearerDefaults.AuthenticationScheme);
-                if (AdminOidcSettings.Read(configuration, environment).Available)
+                if (AdminOidcSettings.Read(configuration).Available)
                     policy.AddAuthenticationSchemes(AdminOidcConstants.AuthenticationScheme);
                 policy.RequireAuthenticatedUser();
                 policy.RequireAssertion(context => context.User.Identities.Any(identity => identity.IsAuthenticated)

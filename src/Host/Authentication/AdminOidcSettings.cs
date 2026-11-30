@@ -11,7 +11,7 @@ public sealed record AdminOidcSettings(bool Available, string Authority, string 
     internal const string DisabledError = "Hosted sign-in is not configured.";
     public IReadOnlyList<string> MissingKeys { get; init; } = [];
 
-    internal static AdminOidcSettings Read(IConfiguration config, IHostEnvironment environment)
+    internal static AdminOidcSettings Read(IConfiguration config)
     {
         var required = new[] { "IdentityService:Authority", "IdentityService:AppId", "IdentityService:AppSecret",
             "AdminOidc:RedirectUri", "AdminOidc:PostLogoutRedirectUri" };
