@@ -204,7 +204,7 @@ Import order in `main.ts` (later imports override earlier ones):
 | Loading | EP `v-loading` directive |
 | Error/success notifications | `useToast()` composable, replacing `ElMessage` |
 
-> Status mapping: `getFileStatusLabel(status)` returns Chinese labels; `statusBadgeHtml(status)` returns a badge HTML string.
+> `ParseStatusBadge` renders the status label, color and activity indicator across all four document views.
 
 ### 5.4 Cleaned-Up Dead Code
 

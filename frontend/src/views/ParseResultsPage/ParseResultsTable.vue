@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { formatTime, getFileStatusLabel } from '../../utils/format'
+import { formatTime } from '../../utils/format'
+import ParseStatusBadge from '../../components/ParseStatusBadge.vue'
 import { iconHtml } from '../../utils/icons'
 import { getDocumentFile } from '../../services/documentApi'
 import { exportParseHtml, exportParseMarkdown } from '../../services/exportApi'
@@ -24,13 +25,6 @@ const emit = defineEmits<{
 }>()
 
 const { success: toastSuccess, error: toastError } = useToast()
-
-function statusBadgeHtml(status: string): string {
-  if (status === 'parsed') return `<span class="badge green"><span class="dot"></span>${getFileStatusLabel(status)}</span>`
-  if (status === 'failed') return `<span class="badge red"><span class="dot"></span>${getFileStatusLabel(status)}</span>`
-  if (status === 'parsing' || status === 'pending') return `<span class="badge blue"><span class="dot pulse"></span>${getFileStatusLabel(status)}</span>`
-  return `<span class="badge gray"><span class="dot"></span>${getFileStatusLabel(status)}</span>`
-}
 
 function modelBadgeHtml(modelVersion: string): string {
   if (modelVersion === 'pipeline') return `<span class="badge green">Pipeline</span>`
@@ -138,7 +132,7 @@ async function exportHtml(parseId: string) {
               </div>
             </td>
             <td><span v-html="modelBadgeHtml(row.modelVersion)"></span></td>
-            <td><span v-html="statusBadgeHtml(row.status)"></span></td>
+            <td><span><ParseStatusBadge :status="row.status" /></span></td>
             <td class="mono" style="color: var(--text-3); font-size: 12.5px">
               {{ row.parsedAt ? formatTime(row.parsedAt) : '-' }}
             </td>
