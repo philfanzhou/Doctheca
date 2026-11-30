@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { formatTime, getFileStatusLabel } from '../../utils/format'
+import ParseStatusBadge from '../../components/ParseStatusBadge.vue'
+import { formatTime } from '../../utils/format'
 import { iconHtml } from '../../utils/icons'
 import { fileIconCls, fileExtLabel } from '../../utils/file'
 import type { DocumentFile } from '../../services/types'
@@ -15,16 +16,6 @@ const emit = defineEmits<{
   (e: 'parse', id: string, modelVersion: string): void
   (e: 'delete', id: string): void
 }>()
-
-function statusBadgeHtml(status: string | null): string {
-  if (status === 'parsed')
-    return `<span class="badge green"><span class="dot"></span>${getFileStatusLabel(status)}</span>`
-  if (status === 'failed')
-    return `<span class="badge red"><span class="dot"></span>${getFileStatusLabel(status)}</span>`
-  if (status === 'parsing' || status === 'pending')
-    return `<span class="badge blue"><span class="dot pulse"></span>${getFileStatusLabel(status)}</span>`
-  return `<span class="badge gray"><span class="dot"></span>${getFileStatusLabel(status)}</span>`
-}
 </script>
 
 <template>
@@ -63,7 +54,7 @@ function statusBadgeHtml(status: string | null): string {
             </td>
             <td>
               <span v-if="!f.hasSource" class="badge gray">仅结构</span>
-              <span v-else v-html="statusBadgeHtml(f.parseStatus)"></span>
+              <span v-else><ParseStatusBadge :status="f.parseStatus" /></span>
             </td>
             <td style="text-align: right; white-space: nowrap" @click.stop
             >

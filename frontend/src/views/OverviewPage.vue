@@ -3,7 +3,8 @@ import { ref, computed, onMounted, inject } from 'vue'
 import { listDocumentFiles } from '../services/documentApi'
 import { listDocumentParses } from '../services/parseApi'
 import type { DocumentFile, DocumentParse } from '../services/types'
-import { formatTime, getFileStatusLabel } from '../utils/format'
+import { formatTime } from '../utils/format'
+import ParseStatusBadge from '../components/ParseStatusBadge.vue'
 import { useToast } from '../composables/useToast'
 import { useCountUp } from '../composables/useCountUp'
 import ChartLine from '../components/ChartLine.vue'
@@ -76,14 +77,6 @@ const trendLabels = computed(() => {
 })
 
 const recentFiles = computed(() => files.value.slice(0, 5))
-
-const fileStatusBadge = (status: string | null): string => {
-  if (status === 'parsed') return `<span class="badge green"><span class="dot"></span>${getFileStatusLabel(status)}</span>`
-  if (status === 'failed') return `<span class="badge red"><span class="dot"></span>${getFileStatusLabel(status)}</span>`
-  if (status === 'parsing' || status === 'pending')
-    return `<span class="badge blue"><span class="dot pulse"></span>${getFileStatusLabel(status)}</span>`
-  return `<span class="badge gray"><span class="dot"></span>${getFileStatusLabel(status)}</span>`
-}
 
 async function load() {
   loading.value = true
@@ -200,7 +193,7 @@ onMounted(load)
               <span>{{ formatTime(f.createdAt) }}</span>
             </div>
           </div>
-          <span v-html="fileStatusBadge(f.parseStatus)"></span>
+          <span><ParseStatusBadge :status="f.parseStatus" /></span>
         </div>
       </div>
       <div v-else class="empty">

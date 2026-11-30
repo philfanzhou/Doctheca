@@ -19,14 +19,3 @@ export function formatDate(dateVal: string | number | null | undefined): string 
     return String(dateVal)
   }
 }
-
-export function getFileStatusLabel(status: string | null): string {
-  const labels: Record<string, string> = {
-    pending: '等待解析',
-    parsing: '解析中',
-    parsed: '已解析',
-    failed: '解析失败',
-  }
-  if (status === null) return '未解析'
-  return labels[status] || status
-}

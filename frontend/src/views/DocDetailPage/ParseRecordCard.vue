@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { inject } from 'vue'
-import { formatTime, getFileStatusLabel } from '../../utils/format'
+import { formatTime } from '../../utils/format'
+import ParseStatusBadge from '../../components/ParseStatusBadge.vue'
 import { iconHtml } from '../../utils/icons'
 import { exportParseHtml, exportParseMarkdown } from '../../services/exportApi'
 import { useToast } from '../../composables/useToast'
@@ -25,13 +26,6 @@ const emit = defineEmits<{
 
 const navigate = inject<(page: string, id?: string | null) => void>('navigate')
 const { success: toastSuccess, error: toastError } = useToast()
-
-function statusBadgeHtml(status: string): string {
-  if (status === 'parsed') return `<span class="badge green"><span class="dot"></span>${getFileStatusLabel(status)}</span>`
-  if (status === 'failed') return `<span class="badge red"><span class="dot"></span>${getFileStatusLabel(status)}</span>`
-  if (status === 'parsing' || status === 'pending') return `<span class="badge blue"><span class="dot pulse"></span>${getFileStatusLabel(status)}</span>`
-  return `<span class="badge gray"><span class="dot"></span>${getFileStatusLabel(status)}</span>`
-}
 
 function handleOpenMarkdown() {
   if (!props.parse.markdownContent) {
@@ -94,7 +88,7 @@ async function handleExportHtml() {
         <span class="badge" :class="props.parse.modelVersion === 'pipeline' ? 'green' : 'amber'">
           {{ props.parse.modelVersion === 'pipeline' ? 'Pipeline' : 'VLM' }}
         </span>
-        <span v-html="statusBadgeHtml(props.parse.status)"></span>
+        <span><ParseStatusBadge :status="props.parse.status" /></span>
         <span v-if="props.parse.parsedAt" class="td-sub">{{ formatTime(props.parse.parsedAt) }}</span>
       </div>
       <button
