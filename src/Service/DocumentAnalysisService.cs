@@ -140,13 +140,14 @@ public class DocumentAnalysisService : IDocumentAnalysisService
     /// </summary>
     private async Task<int> TryFetchContextLengthAsync(CancellationToken cancellationToken)
     {
-        // Approach 1: GET /v1/models/{model}
         try
         {
-            var response = await _client.HttpClient.GetAsync($"models/{_options.Model}", cancellationToken);
+            using var lookup = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            lookup.CancelAfter(TimeSpan.FromSeconds(_options.TimeoutSeconds));
+            using var response = await _client.HttpClient.GetAsync($"models/{_options.Model}", lookup.Token);
             if (response.IsSuccessStatusCode)
             {
-                var modelInfo = await response.Content.ReadFromJsonAsync<DocumentAnalysisResponseParser.ModelInfoResponse>(JsonOptions, cancellationToken);
+                var modelInfo = await response.Content.ReadFromJsonAsync<DocumentAnalysisResponseParser.ModelInfoResponse>(JsonOptions, lookup.Token);
                 if (modelInfo?.ContextLength > 0)
                 {
                     _logger.LogInformation("Model info fetched from /models/{Model}: ContextLength={ContextLength}",
