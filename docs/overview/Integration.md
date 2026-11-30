@@ -38,6 +38,8 @@ Main admin endpoints:
 | GET | `/admin/documents/search` | Search |
 | GET | `/admin/document-files|document-parses/.../export/*` | Export |
 
+The document and parse lists accept positive `page` and `pageSize` values. Both return HTTP 400 if either value is nonpositive or the requested row offset exceeds 2,147,483,647.
+
 ## Anonymous Entry Points
 
 - `/`, static resources, and SPA fallback

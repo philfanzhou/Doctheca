@@ -86,8 +86,27 @@ public sealed partial class DocumentStructureEndpointTests
         var largePage = JsonNode.Parse(await client.GetStringAsync($"/admin/document-files?pageSize=500&sourceState=structure-only&fileName={prefix}"))!;
         largePage["pageSize"]!.GetValue<int>().Should().Be(500);
         largePage["data"]!.AsArray().Should().HaveCount(5);
+        var widestPage = JsonNode.Parse(await client.GetStringAsync($"/admin/document-files?pageSize={int.MaxValue}&fileName={prefix}"))!;
+        widestPage["totalPages"]!.GetValue<int>().Should().Be(1);
+        widestPage["data"]!.AsArray().Should().HaveCount(6);
         var sourced = JsonNode.Parse(await client.GetStringAsync($"/admin/document-files?sourceState=with-source&parseStatus=unparsed&fileName={prefix}"))!;
         sourced["total"]!.GetValue<int>().Should().Be(1);
+    }
+
+    [Theory]
+    [InlineData("pageSize=0")]
+    [InlineData("pageSize=-1")]
+    [InlineData("page=0")]
+    [InlineData("page=2147483647&pageSize=2")]
+    public async Task AdminLists_RejectInvalidPaging(string query)
+    {
+        using var factory = AuthoringFactory();
+        using var client = Admin(factory);
+        foreach (var route in new[] { "/admin/document-files", "/admin/document-parses" })
+        {
+            using var response = await client.GetAsync($"{route}?{query}");
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        }
     }
 
     [Theory]

@@ -38,6 +38,8 @@ public static class DocumentParses
         [FromQuery] int pageSize = 20,
         [FromQuery] string? search = null)
     {
+        if (DocumentListPaging.Validate(page, pageSize) is { } error) return error;
+
         var (items, totalCount) = await parseService.GetListAsync(page, pageSize, search);
 
         var data = new List<object>();
@@ -63,7 +65,7 @@ public static class DocumentParses
             total = totalCount,
             page,
             pageSize,
-            totalPages = (totalCount + pageSize - 1) / pageSize
+            totalPages = DocumentListPaging.TotalPages(totalCount, pageSize)
         });
     }
 
