@@ -22,6 +22,7 @@ declare module 'vue' {
     ElPagination: typeof import('element-plus/es')['ElPagination']
     ElSelect: typeof import('element-plus/es')['ElSelect']
     ElSwitch: typeof import('element-plus/es')['ElSwitch']
+    ParseStatusBadge: typeof import('./src/components/ParseStatusBadge.vue')['default']
     Sidebar: typeof import('./src/components/Sidebar.vue')['default']
     StatusStrip: typeof import('./src/components/StatusStrip.vue')['default']
     Topbar: typeof import('./src/components/Topbar.vue')['default']
