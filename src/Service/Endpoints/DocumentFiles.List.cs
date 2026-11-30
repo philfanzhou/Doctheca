@@ -23,6 +23,8 @@ public static partial class DocumentFiles
     {
         if (sourceState is not null && sourceState is not "structure-only" and not "with-source")
             return Results.BadRequest(new { success = false, message = "Invalid sourceState" });
+        if (DocumentListPaging.Validate(page, pageSize) is { } error) return error;
+
         // Fetch a larger set to allow in-memory filtering by parseStatus
         var fetchPage = 1;
         var fetchSize = string.IsNullOrEmpty(parseStatus) ? pageSize : 200;
@@ -76,7 +78,7 @@ public static partial class DocumentFiles
             total = totalFiltered,
             page,
             pageSize,
-            totalPages = (totalFiltered + pageSize - 1) / pageSize
+            totalPages = DocumentListPaging.TotalPages(totalFiltered, pageSize)
         });
     }
 }
