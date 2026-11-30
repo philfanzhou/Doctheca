@@ -48,13 +48,12 @@ public class DocumentAnalysisService : IDocumentAnalysisService
     {
         if (_initialized) return;
 
-        var contextLength = 0;
         var maxTokensValue = 0;
         var chunkSize = 0;
 
         try
         {
-            contextLength = ParseTokenCount(_options.ContextLength);
+            var contextLength = ParseTokenCount(_options.ContextLength);
             // If ContextLength not configured, try fetching from API
             if (contextLength <= 0)
             {

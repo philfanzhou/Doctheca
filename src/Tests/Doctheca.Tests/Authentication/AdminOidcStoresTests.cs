@@ -18,11 +18,10 @@ public sealed class AdminOidcStoresTests
 {
     public static IEnumerable<object[]> TransportProfiles()
     {
-        foreach (var environment in new[] { "Production", "Staging", "Development", "Testing" })
         foreach (var scheme in new[] { "http", "https" })
         foreach (var host in new[] { "192.0.2.10", "admin.example.test", "localhost", "127.0.0.1", "[::1]" })
         foreach (var authorityScheme in new[] { "http", "https" })
-            yield return [environment, $"{scheme}://{host}:5012", authorityScheme];
+            yield return [$"{scheme}://{host}:5012", authorityScheme];
     }
 
     private static IConfiguration Configuration(string origin = "https://admin.example.test",
@@ -36,11 +35,10 @@ public sealed class AdminOidcStoresTests
 
     [Theory]
     [MemberData(nameof(TransportProfiles))]
-    public void ConfigurationAcceptsBothTransportsInEveryEnvironment(string environment, string origin, string authorityScheme)
+    public void ConfigurationAcceptsBothTransports(string origin, string authorityScheme)
     {
         var authority = authorityScheme + "://identity.example.test";
-        var settings = AdminOidcSettings.Read(Configuration(origin, authority + "/"),
-            new Microsoft.Extensions.Hosting.Internal.HostingEnvironment { EnvironmentName = environment });
+        var settings = AdminOidcSettings.Read(Configuration(origin, authority + "/"));
         Assert.True(settings.Available);
         Assert.Equal(authority, settings.Authority);
         Assert.Equal(origin + AdminOidcConstants.CallbackPath, settings.RedirectUri);
@@ -70,8 +68,7 @@ public sealed class AdminOidcStoresTests
     {
         var config = Configuration(scheme + "://admin.example.test");
         config[key] = value;
-        Assert.Equal(key, Assert.Throws<InvalidOperationException>(() => AdminOidcSettings.Read(config,
-            new Microsoft.Extensions.Hosting.Internal.HostingEnvironment { EnvironmentName = "Production" })).Message);
+        Assert.Equal(key, Assert.Throws<InvalidOperationException>(() => AdminOidcSettings.Read(config)).Message);
     }
 
     [Theory]
@@ -85,15 +82,15 @@ public sealed class AdminOidcStoresTests
         var postLogout = prefix + host + "." + new string('b', padding) + suffix;
         var config = Configuration(prefix + host + "." + new string('b', padding) + ".example.test");
         Assert.Equal(500, postLogout.Length);
-        Assert.True(AdminOidcSettings.Read(config, new Microsoft.Extensions.Hosting.Internal.HostingEnvironment()).Available);
+        Assert.True(AdminOidcSettings.Read(config).Available);
         config["AdminOidc:PostLogoutRedirectUri"] = postLogout.Replace(".example.test", "c.example.test");
         Assert.Equal("AdminOidc:PostLogoutRedirectUri", Assert.Throws<InvalidOperationException>(() =>
-            AdminOidcSettings.Read(config, new Microsoft.Extensions.Hosting.Internal.HostingEnvironment())).Message);
+            AdminOidcSettings.Read(config)).Message);
         config["AdminOidc:PostLogoutRedirectUri"] = postLogout;
         var callback = config["AdminOidc:RedirectUri"]!;
         config["AdminOidc:RedirectUri"] = callback.Replace(".example.test", new string('c', 501 - callback.Length) + ".example.test");
         Assert.Equal("AdminOidc:RedirectUri", Assert.Throws<InvalidOperationException>(() =>
-            AdminOidcSettings.Read(config, new Microsoft.Extensions.Hosting.Internal.HostingEnvironment())).Message);
+            AdminOidcSettings.Read(config)).Message);
     }
 
     [Theory]
@@ -105,7 +102,7 @@ public sealed class AdminOidcStoresTests
             var config = Configuration(scheme + "://admin.example.test");
             config["AdminOidc:PostLogoutRedirectUri"] = origin + AdminOidcConstants.LogoutReturnPath;
             Assert.Equal("AdminOidc:PostLogoutRedirectUri", Assert.Throws<InvalidOperationException>(() =>
-                AdminOidcSettings.Read(config, new Microsoft.Extensions.Hosting.Internal.HostingEnvironment())).Message);
+                AdminOidcSettings.Read(config)).Message);
         }
     }
 
@@ -117,7 +114,7 @@ public sealed class AdminOidcStoresTests
     public void AuthorityRetainsIndependentStructuralValidation(string authority)
     {
         Assert.Equal("IdentityService:Authority", Assert.Throws<InvalidOperationException>(() =>
-            AdminOidcSettings.Read(Configuration(authority: authority), new Microsoft.Extensions.Hosting.Internal.HostingEnvironment())).Message);
+            AdminOidcSettings.Read(Configuration(authority: authority))).Message);
     }
 
     [Theory]
@@ -145,8 +142,7 @@ public sealed class AdminOidcStoresTests
         {
             var config = Configuration(scheme + "://admin.example.test");
             config[key] = null;
-            var settings = AdminOidcSettings.Read(config,
-                new Microsoft.Extensions.Hosting.Internal.HostingEnvironment { EnvironmentName = "Production" });
+            var settings = AdminOidcSettings.Read(config);
             Assert.False(settings.Available);
             Assert.Equal(new[] { key }, settings.MissingKeys);
             Assert.Equal("AdminOidcSettings", settings.ToString());
@@ -163,8 +159,7 @@ public sealed class AdminOidcStoresTests
             ["AdminOidc:Enabled"] = "true", ["AdminOidc:PostLogoutRedirectUri"] = "https://admin.example.test/admin/auth/oidc/logout/return", ["AdminOidc:RedirectUri"] = "https://admin.example.test/admin/auth/oidc/callback",
             ["IdentityService:Authority"] = "https://identity.example.test", ["IdentityService:AppId"] = appId, ["IdentityService:AppSecret"] = appId == "" ? "fake-secret" : ""
         }).Build();
-        var env = new Microsoft.Extensions.Hosting.Internal.HostingEnvironment { EnvironmentName = "Production" };
-        var settings = AdminOidcSettings.Read(config, env);
+        var settings = AdminOidcSettings.Read(config);
         Assert.False(settings.Available);
         Assert.Contains(expectedKey, settings.MissingKeys);
     }
@@ -173,7 +168,7 @@ public sealed class AdminOidcStoresTests
     public void DisabledConfigurationNeedsNothingElse()
     {
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>()).Build();
-        var settings = AdminOidcSettings.Read(config, new Microsoft.Extensions.Hosting.Internal.HostingEnvironment { EnvironmentName = "Production" });
+        var settings = AdminOidcSettings.Read(config);
         Assert.False(settings.Available);
         Assert.Equal("AdminOidcSettings", settings.ToString());
     }
@@ -212,8 +207,7 @@ public sealed class AdminOidcStoresTests
             ["AdminOidc:PostLogoutRedirectUri"] = postLogout,
             ["IdentityService:Authority"] = "https://identity.example.test", ["IdentityService:AppId"] = "fake-app", ["IdentityService:AppSecret"] = "fake-secret"
         }).Build();
-        var environment = new Microsoft.Extensions.Hosting.Internal.HostingEnvironment { EnvironmentName = "Production" };
-        Assert.Equal("AdminOidc:PostLogoutRedirectUri", Assert.Throws<InvalidOperationException>(() => AdminOidcSettings.Read(config, environment)).Message);
+        Assert.Equal("AdminOidc:PostLogoutRedirectUri", Assert.Throws<InvalidOperationException>(() => AdminOidcSettings.Read(config)).Message);
     }
 
     [Theory]
@@ -232,8 +226,7 @@ public sealed class AdminOidcStoresTests
             config["AdminOidc:RedirectUri"] = config["AdminOidc:RedirectUri"]!.Replace("https:", "http:");
             config["AdminOidc:PostLogoutRedirectUri"] = config["AdminOidc:PostLogoutRedirectUri"]!.Replace("https:", "http:");
         }
-        var environment = new Microsoft.Extensions.Hosting.Internal.HostingEnvironment { EnvironmentName = "Production" };
-        Assert.Equal("IdentityService:ClockSkewSeconds", Assert.Throws<InvalidOperationException>(() => AdminOidcSettings.Read(config, environment)).Message);
+        Assert.Equal("IdentityService:ClockSkewSeconds", Assert.Throws<InvalidOperationException>(() => AdminOidcSettings.Read(config)).Message);
     }
 
     /// <summary>
