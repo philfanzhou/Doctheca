@@ -55,10 +55,10 @@ public partial class DocumentStructureAudioRepository
             return new(AudioLinkUpdateStatus.StructureRequired, []);
         var audio = await _context.DocumentStructureAudio.AsNoTracking().Where(a => a.TreeId == scope.TreeId).ToDictionaryAsync(a => a.Id, ct);
         foreach (var id in changes.Select(c => c.AudioId).Concat(removeIds))
-            if (!audio.ContainsKey(id)) return new(AudioLinkUpdateStatus.AudioNotFound, [], id);
+            if (!audio.ContainsKey(id)) return new(AudioLinkUpdateStatus.AudioNotFound, []);
         var nodes = scope.Nodes.ToDictionary(n => n.Id);
         foreach (var nodeId in changes.Select(c => c.NodeId).Concat(additions.Select(a => a.NodeId)).OfType<Guid>())
-            if (!nodes.ContainsKey(nodeId)) return new(AudioLinkUpdateStatus.NodeNotFound, [], nodeId);
+            if (!nodes.ContainsKey(nodeId)) return new(AudioLinkUpdateStatus.NodeNotFound, []);
         var removed = removeIds.ToHashSet();
         var retained = audio.Values.Where(a => !removed.Contains(a.Id)).Select(MapToModel).ToDictionary(a => a.Id);
         foreach (var change in changes.Where(c => !removed.Contains(c.AudioId)))

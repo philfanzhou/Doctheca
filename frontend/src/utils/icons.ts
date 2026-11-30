@@ -5,7 +5,6 @@ import { h, type VNode } from 'vue'
 
 type IconName =
   | 'grid'
-  | 'app'
   | 'shield'
   | 'file'
   | 'search'
@@ -22,7 +21,6 @@ type IconName =
   | 'image'
   | 'chev'
   | 'menu'
-  | 'logout'
   | 'plus'
   | 'doc'
   | 'warnTri'
@@ -30,7 +28,6 @@ type IconName =
 
 const ICON_PATHS: Record<IconName, string> = {
   grid: '<rect x="3.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.8"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.8"/>',
-  app: '<rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="M9 12h6M12 9v6"/>',
   shield: '<path d="M12 3.5l7 2.6v5.2c0 4.4-2.9 7.6-7 9.2-4.1-1.6-7-4.8-7-9.2V6.1z"/><path d="M9.2 11.8l2 2 3.6-3.8"/>',
   file: '<path d="M6 3.5h7.5L18.5 9v11a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 20V5A1.5 1.5 0 0 1 6 3.5z"/><path d="M13.5 3.5V9H18.5"/>',
   search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
@@ -47,7 +44,6 @@ const ICON_PATHS: Record<IconName, string> = {
   image: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="M4.5 17.5l4.5-4.5 3.5 3.5 3-3 4 4"/>',
   chev: '<path d="M9 6l6 6-6 6"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
-  logout: '<path d="M14 4.5H7A1.5 1.5 0 0 0 5.5 6v12A1.5 1.5 0 0 0 7 19.5h7"/><path d="M10 12h10M17 8.5l3.5 3.5-3.5 3.5"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   doc: '<path d="M6 3.5h7.5L18.5 9v11A1.5 1.5 0 0 1 17 21.5H6A1.5 1.5 0 0 1 4.5 20V5A1.5 1.5 0 0 1 6 3.5z"/><path d="M8.5 13h7M8.5 16.5h5"/>',
   warnTri: '<circle cx="12" cy="12" r="8.5"/><path d="M12 8v4.5M12 15.8v.2"/>',

@@ -35,7 +35,7 @@ npm run preview
 | HTTP 客户端 | Axios |
 | 构建工具 | Vite |
 | 图表 | 原生 SVG 描画（ChartLine / ChartDonut 组件）|
-| 图标 | 自维护 `utils/icons.ts`（27 个线性 SVG）|
+| 图标 | 自维护 `utils/icons.ts`（20 个线性 SVG）|
 
 ### 响应式设计要求
 

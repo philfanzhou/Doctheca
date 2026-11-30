@@ -73,7 +73,6 @@ public static class DocumentParses
         IObjectStore objectStore,
         ISearchIndexService searchIndexService,
         IStructaDocClient structaDocClient,
-        [FromServices] StructureAudioService audioService,
         [FromServices] ILoggerFactory loggerFactory)
     {
         var logger = loggerFactory.CreateLogger(nameof(DocumentParses));

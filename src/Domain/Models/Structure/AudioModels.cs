@@ -67,7 +67,7 @@ public enum AudioLinkUpdateStatus
 }
 
 /// <summary>The outcome of a link save; <see cref="RemovedObjectKeys"/> are the objects to delete after commit.</summary>
-public sealed record AudioLinkUpdateResult(AudioLinkUpdateStatus Status, IReadOnlyList<string> RemovedObjectKeys, Guid? MissingId = null,
+public sealed record AudioLinkUpdateResult(AudioLinkUpdateStatus Status, IReadOnlyList<string> RemovedObjectKeys,
     IReadOnlyList<AudioPolicyError>? Errors = null);
 
 /// <summary>Explicit adapter identity: document and parse IDs are never interchangeable.</summary>

@@ -6,7 +6,6 @@ public static class TokenValidationParametersFactory
 {
     public static TokenValidationParameters Create(
         IdentityOptions options,
-        IEnumerable<SecurityKey>? signingKeys = null,
         string? nameClaimType = null,
         string? roleClaimType = null)
     {
@@ -17,7 +16,6 @@ public static class TokenValidationParametersFactory
         var parameters = new TokenValidationParameters
         {
             ValidateIssuerSigningKey = true,
-            IssuerSigningKeys = signingKeys,
             ValidateIssuer = true,
             ValidIssuers = validIssuers,
             // Discovery supplies signing keys, never an additional trust anchor.
