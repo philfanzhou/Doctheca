@@ -240,12 +240,6 @@ public sealed class DocumentSearchPageLabelTests(PostgreSqlFixture database) : S
         configure?.Invoke(services);
     }, settings: settings);
 
-    private static HttpClient Admin(WebApplicationFactory<Program> factory)
-    {
-        var client = factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", CreateToken("admin"));
-        return client;
-    }
     private static ISearchService Search(List<SearchResult> hits)
     {
         var search = new Mock<ISearchService>();

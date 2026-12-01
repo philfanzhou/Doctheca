@@ -1,5 +1,6 @@
 using System.Data.Common;
 using System.IdentityModel.Tokens.Jwt;
+using System.Net.Http.Headers;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -106,6 +107,13 @@ public sealed class ServiceMantleIntegrationCollection : ICollectionFixture<Post
 
 public abstract class ServiceMantleIntegrationTestBase
 {
+    protected static HttpClient Admin(WebApplicationFactory<Program> factory)
+    {
+        var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", CreateToken("admin"));
+        return client;
+    }
+
     protected const string CorrelationHeaderName = "x-correlation-id";
     protected const string ProtectedApiRoute = "/admin/document-files";
 

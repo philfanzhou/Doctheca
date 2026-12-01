@@ -32,13 +32,6 @@ public sealed partial class DocumentStructureEndpointTests(PostgreSqlFixture dat
         services.AddSingleton<ISearchIndexService>(_searchIndex);
     });
 
-    private static HttpClient Admin(WebApplicationFactory<Program> factory)
-    {
-        var client = factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", CreateToken("admin"));
-        return client;
-    }
-
     [Theory]
     [InlineData("GET", "/admin/structure-definitions")]
     [InlineData("POST", "/admin/structure-definitions")]

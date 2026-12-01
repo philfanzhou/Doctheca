@@ -51,13 +51,6 @@ public sealed class StructureAudioLifecycleTests(PostgreSqlFixture database, Min
         });
     }
 
-    private static HttpClient Admin(WebApplicationFactory<Program> factory)
-    {
-        var client = factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", CreateToken("admin"));
-        return client;
-    }
-
     [Fact]
     public async Task RecoveryRequiresAdmin()
     {
