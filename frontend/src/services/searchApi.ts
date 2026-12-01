@@ -1,12 +1,11 @@
 import { httpClient } from './httpClient'
 import type { SearchResult } from './types'
 
-export async function searchTest(
+export async function searchDocuments(
   query: string,
   phrase: boolean = false,
   pageSize: number = 20,
   pageToken?: string,
-  // [Gen-2] minerU block-level filters (all optional; undefined/null → not sent → zero regression)
   blockType?: string,
   blockSubType?: string,
   pageNumber?: number,

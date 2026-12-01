@@ -1,8 +1,7 @@
 import { ref, computed } from 'vue'
-import { searchTest } from '../../services/searchApi'
+import { searchDocuments } from '../../services/searchApi'
 import type { SearchResult } from '../../services/types'
 import { useToast } from '../../composables/useToast'
-
 
 export interface SearchFilters {
   blockType: string
@@ -16,19 +15,8 @@ export interface SearchFilters {
   structureNodeId: string
 }
 
-export function useSearch() {
-  const { error: toastError } = useToast()
-
-  const searchQuery = ref('')
-  const searchPhrase = ref(false)
-  const searchLoading = ref(false)
-  const searchResults = ref<SearchResult[]>([])
-  const searchTotalCount = ref(0)
-  const searchNextToken = ref('')
-  const hasSearched = ref(false)
-  const showAdvancedFilter = ref(false)
-
-  const filters = ref<SearchFilters>({
+function emptySearchFilters(): SearchFilters {
+  return {
     blockType: '',
     blockSubType: '',
     pageNumber: undefined,
@@ -38,7 +26,21 @@ export function useSearch() {
     documentFileId: '',
     hasImage: false,
     structureNodeId: '',
-  })
+  }
+}
+
+export function useSearch() {
+  const { error: toastError } = useToast()
+
+  const searchQuery = ref('')
+  const searchPhrase = ref(false)
+  const searchLoading = ref(false)
+  const searchResults = ref<SearchResult[]>([])
+  const searchTotalCount = ref(0)
+  const hasSearched = ref(false)
+  const showAdvancedFilter = ref(false)
+
+  const filters = ref(emptySearchFilters())
 
   const hasMinerUFilter = computed(() => {
     return !!(
@@ -58,7 +60,7 @@ export function useSearch() {
     if (!searchQuery.value.trim()) return
     searchLoading.value = true
     try {
-      const response = await searchTest(
+      const response = await searchDocuments(
         searchQuery.value.trim(),
         searchPhrase.value,
         20,
@@ -75,7 +77,6 @@ export function useSearch() {
       )
       searchResults.value = response.results
       searchTotalCount.value = response.totalCount
-      searchNextToken.value = response.nextPageToken
       hasSearched.value = true
     } catch (error) {
       toastError(error instanceof Error ? error.message : '检索失败')
@@ -89,22 +90,11 @@ export function useSearch() {
     searchPhrase.value = false
     searchResults.value = []
     searchTotalCount.value = 0
-    searchNextToken.value = ''
     hasSearched.value = false
   }
 
   function clearFilters() {
-    filters.value = {
-      blockType: '',
-      blockSubType: '',
-      pageNumber: undefined,
-      textLevel: undefined,
-      textFormat: '',
-      parseId: '',
-      documentFileId: '',
-      hasImage: false,
-      structureNodeId: '',
-    }
+    filters.value = emptySearchFilters()
   }
 
   function applyFiltersAndSearch() {
@@ -118,7 +108,6 @@ export function useSearch() {
     searchLoading,
     searchResults,
     searchTotalCount,
-    searchNextToken,
     hasSearched,
     showAdvancedFilter,
     filters,
