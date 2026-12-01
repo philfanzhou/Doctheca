@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using System.Net;
-using System.Net.Http.Headers;
 using System.Text.Json.Nodes;
 using Doctheca.Database;
 using Doctheca.Database.Entities;
@@ -196,13 +195,6 @@ public sealed class DocumentStructurePageLabelTests(PostgreSqlFixture database) 
         services.RemoveAll<ILoggerFactory>();
         services.AddSingleton<ILoggerFactory>(LoggerFactory.Create(builder => builder.AddProvider(probe)));
     });
-
-    private static HttpClient Admin(WebApplicationFactory<Program> factory)
-    {
-        var client = factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", CreateToken("admin"));
-        return client;
-    }
 
     private static string Route(Seed seed, bool node) => node
         ? $"/admin/document-parses/{seed.Parse}/structure/nodes/{seed.Node}/blocks"

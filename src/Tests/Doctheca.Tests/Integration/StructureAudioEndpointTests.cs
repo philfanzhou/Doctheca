@@ -62,13 +62,6 @@ public sealed partial class StructureAudioEndpointTests(PostgreSqlFixture databa
         }, settings: settings);
     }
 
-    private static HttpClient Admin(WebApplicationFactory<Program> factory)
-    {
-        var client = factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", CreateToken("admin"));
-        return client;
-    }
-
     [Theory]
     [InlineData("GET", "/admin/document-parses/00000000-0000-0000-0000-000000000001/audio")]
     [InlineData("POST", "/admin/document-parses/00000000-0000-0000-0000-000000000001/audio")]
