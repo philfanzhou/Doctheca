@@ -4,10 +4,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
-using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Hosting.Server;
-using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -141,13 +138,13 @@ public sealed class ServiceMantleProblemDetailsTests : ServiceMantleIntegrationT
     {
         var batches = new ConcurrentQueue<string>();
         var received = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        await using var loki = await StartFakeLokiAsync(async context =>
+        await using var loki = await FakeLoki.StartAsync(async context =>
         {
             batches.Enqueue(await new StreamReader(context.Request.Body).ReadToEndAsync());
             received.TrySetResult();
             context.Response.StatusCode = 204;
         });
-        var address = ServerAddress(loki);
+        var address = FakeLoki.Address(loki);
 
         var original = Console.Out;
         using var output = new StringWriter();
@@ -729,21 +726,6 @@ public sealed class ServiceMantleProblemDetailsTests : ServiceMantleIntegrationT
 
         return builder.ToString();
     }
-
-    private static async Task<WebApplication> StartFakeLokiAsync(Func<HttpContext, Task> onPush)
-    {
-        var builder = WebApplication.CreateBuilder();
-        builder.Logging.ClearProviders();
-        builder.WebHost.UseUrls("http://127.0.0.1:0");
-        var app = builder.Build();
-        app.MapPost("/loki/api/v1/push", onPush);
-        await app.StartAsync();
-        return app;
-    }
-
-    private static string ServerAddress(WebApplication app) =>
-        app.Services.GetRequiredService<IServer>().Features
-            .Get<IServerAddressesFeature>()!.Addresses.Single();
 
     private static async Task<(Guid FileId, Guid ParseId, Guid? ImageId)> SeedParsedDocumentAsync(
         WebApplicationFactory<Program> factory, bool withImage)
