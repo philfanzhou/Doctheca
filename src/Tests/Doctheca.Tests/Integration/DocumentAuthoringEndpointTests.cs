@@ -210,7 +210,7 @@ public sealed partial class DocumentStructureEndpointTests
     {
         using var factory = AuthoringFactory(); using var client = Admin(factory);
         var (definition, unit, section) = await AuthoringDefinition(client);
-        var (file, parse) = await SeedDocumentAsync(factory, 20);
+        var (file, parse) = await ParsedDocumentFixture.SeedAsync(factory, 20);
         await client.PutAsJsonAsync($"/admin/document-files/{file}/metadata", new { structureDefinitionId = definition });
         var original = (await ReadData(await client.PutAsJsonAsync($"/admin/document-files/{file}/structure", new { nodes = new[] { DraftNode(unit, "Original") } })))!;
         var nodes = new JsonArray(DraftNode(unit, "Changed")); var root = nodes[0]!;
@@ -230,13 +230,13 @@ public sealed partial class DocumentStructureEndpointTests
             case "overlap": Bind(root, parse, 0, 5); var second = DraftNode(unit, "Second"); Bind(second, parse, 5, 10); nodes.Add(second); break;
             case "mixed": Bind(root, parse, 0, 1); var mixed = DraftNode(unit, "Second"); Bind(mixed, Guid.NewGuid().ToString(), 2, 3); nodes.Add(mixed); break;
             case "foreign-id":
-                var (other, otherParse) = await SeedDocumentAsync(factory, 5); await client.PutAsJsonAsync($"/admin/document-files/{other}/metadata", new { structureDefinitionId = definition });
+                var (other, otherParse) = await ParsedDocumentFixture.SeedAsync(factory, 5); await client.PutAsJsonAsync($"/admin/document-files/{other}/metadata", new { structureDefinitionId = definition });
                 var otherTree = (await ReadData(await client.PutAsJsonAsync($"/admin/document-files/{other}/structure", new { nodes = new[] { DraftNode(unit, "Other") } })))!;
                 root["id"] = otherTree["nodes"]![0]!["id"]!.DeepClone(); break;
             case "history-id":
                 using (var scope = factory.Services.CreateScope()) { var db = scope.ServiceProvider.GetRequiredService<DocthecaDbContext>(); var history = new DocumentStructureTreeEntity { DocumentFileId = Guid.Parse(file), OriginParseId = Guid.Parse(parse) }; db.DocumentStructureTrees.Add(history); await db.SaveChangesAsync(); var h = new DocumentStructureNodeEntity { TreeId = history.Id, DocumentFileId = Guid.Parse(file), LevelId = unit, Name = "Historical" }; db.DocumentStructureNodes.Add(h); await db.SaveChangesAsync(); root["id"] = h.Id.ToString(); } break;
             case "parent-level": root["children"]!.AsArray().Add(DraftNode(unit, "Wrong level")); break;
-            case "foreign-parse": var (_, foreignParse) = await SeedDocumentAsync(factory, 5); Bind(root, foreignParse, 0, 1); break;
+            case "foreign-parse": var (_, foreignParse) = await ParsedDocumentFixture.SeedAsync(factory, 5); Bind(root, foreignParse, 0, 1); break;
             case "pending-parse": using (var scope = factory.Services.CreateScope()) { var db = scope.ServiceProvider.GetRequiredService<DocthecaDbContext>(); await db.DocumentParses.Where(p => p.Id == Guid.Parse(parse)).ExecuteUpdateAsync(s => s.SetProperty(p => p.Status, "pending")); } Bind(root, parse, 0, 1); break;
             case "too-many": for (var i = 0; i < 5000; i++) nodes.Add(DraftNode(unit, "Many")); break;
         }

@@ -33,7 +33,7 @@ public sealed partial class DocumentStructureEndpointTests
         var id = data["id"]!.GetValue<string>();
         bool[] expected = [true, true, false, false];
         Flags(data).Should().Equal(expected);
-        var (file, parse) = await SeedDocumentAsync(factory, 4);
+        var (file, parse) = await ParsedDocumentFixture.SeedAsync(factory, 4);
         (await client.PutAsJsonAsync($"/admin/document-files/{file}/metadata", new { structureDefinitionId = id })).EnsureSuccessStatusCode();
         (await client.PutAsJsonAsync($"/admin/document-parses/{parse}/structure", new { nodes = new[] { Node(root, "Saved root", 0, 3) } })).EnsureSuccessStatusCode();
         Guid audioId = Guid.NewGuid();

@@ -12,7 +12,6 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Doctheca.Common.ObjectStorage;
 using Doctheca.Database;
-using Doctheca.Database.Entities;
 using Doctheca.Domain.Repositories;
 using Doctheca.Service.Audio;
 using Doctheca.Tests.Structure;
@@ -321,7 +320,7 @@ public sealed partial class StructureAudioEndpointTests(PostgreSqlFixture databa
         (await client.PutAsJsonAsync($"/admin/document-parses/{missing}/audio", new { links = Array.Empty<object>() })).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await client.DeleteAsync($"/admin/document-parses/{missing}/audio/{missing}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
 
-        var (_, parseId) = await SeedParseAsync(factory, 10);
+        var (_, parseId) = await ParsedDocumentFixture.SeedAsync(factory, 10);
         var noNodes = await client.PostAsync($"/admin/document-parses/{parseId}/audio", Upload(("unit1/a.mp3", Mp3("a"))));
         noNodes.StatusCode.Should().Be(HttpStatusCode.Conflict);
         (await noNodes.Content.ReadAsStringAsync()).Should().Contain("DOCTHECA_AUDIO_STRUCTURE_REQUIRED");
@@ -446,7 +445,7 @@ public sealed partial class StructureAudioEndpointTests(PostgreSqlFixture databa
             name = "Audio textbook " + Guid.NewGuid().ToString("N")[..6],
             levels = new object[] { new { id = unit, name = "Unit", parentLevelId = (Guid?)null, required = false }, new { id = section, name = "Section", parentLevelId = unit, required = false } },
         })))!["id"]!.GetValue<string>();
-        var (fileId, parseId) = await SeedParseAsync(factory, 400);
+        var (fileId, parseId) = await ParsedDocumentFixture.SeedAsync(factory, 400);
         (await client.PutAsJsonAsync($"/admin/document-files/{fileId}/metadata", new { structureDefinitionId = definitionId }))
             .StatusCode.Should().Be(HttpStatusCode.OK);
         var titles = new[] { "The Changing World", "Saying Thank You", "Exploring the World", "Arts and Crafts", "Look Into Science!", "Sports and Health", "Making Our World a Better Place", "Media and You" };
@@ -462,23 +461,6 @@ public sealed partial class StructureAudioEndpointTests(PostgreSqlFixture databa
         }).ToArray();
         (await client.PutAsJsonAsync($"/admin/document-parses/{parseId}/structure", new { nodes })).StatusCode.Should().Be(HttpStatusCode.OK);
         return (fileId, parseId);
-    }
-
-    private static async Task<(string FileId, string ParseId)> SeedParseAsync(WebApplicationFactory<Program> factory, int blockCount)
-    {
-        using var scope = factory.Services.CreateScope();
-        var context = scope.ServiceProvider.GetRequiredService<DocthecaDbContext>();
-        var file = new DocumentFileEntity { Id = Guid.NewGuid(), FileName = $"book-{Guid.NewGuid():N}.pdf", ContentType = "application/pdf" };
-        var parse = new DocumentParseEntity { Id = Guid.NewGuid(), DocumentFileId = file.Id, Status = "parsed" };
-        context.DocumentFiles.Add(file);
-        context.DocumentParses.Add(parse);
-        context.DocumentParseBlocks.AddRange(Enumerable.Range(0, blockCount).Select(i => new DocumentParseBlockEntity
-        {
-            ParseId = parse.Id, PageId = i / 10, SortIndex = i % 10, Sequence = i, BlockType = "text",
-            TextContent = $"block {i}", TextFormat = "plain", BlockData = $"{{\"sequence\":{i}}}",
-        }));
-        await context.SaveChangesAsync();
-        return (file.Id.ToString(), parse.Id.ToString());
     }
 
     private static async Task<int> CountAudioAsync(WebApplicationFactory<Program> factory, string parseId)
