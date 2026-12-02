@@ -3,10 +3,7 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
-using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Hosting.Server;
-using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -45,13 +42,13 @@ public sealed class ServiceMantleLoggingTests : ServiceMantleIntegrationTestBase
     {
         var batches = new ConcurrentQueue<string>();
         var received = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        await using var loki = await StartFakeLokiAsync(async context =>
+        await using var loki = await FakeLoki.StartAsync(async context =>
         {
             batches.Enqueue(await new StreamReader(context.Request.Body).ReadToEndAsync());
             received.TrySetResult();
             context.Response.StatusCode = 204;
         });
-        var address = ServerAddress(loki);
+        var address = FakeLoki.Address(loki);
 
         var original = Console.Out;
         using var output = new StringWriter();
@@ -149,13 +146,13 @@ public sealed class ServiceMantleLoggingTests : ServiceMantleIntegrationTestBase
     public async Task UnreachableLoki_RetriesWithoutBlockingBusinessRequests()
     {
         var attempts = 0;
-        await using var loki = await StartFakeLokiAsync(context =>
+        await using var loki = await FakeLoki.StartAsync(context =>
         {
             Interlocked.Increment(ref attempts);
             context.Response.StatusCode = 503;
             return Task.CompletedTask;
         });
-        var address = ServerAddress(loki);
+        var address = FakeLoki.Address(loki);
 
         using var factory = CreateFactory(
             settings: new Dictionary<string, string?> { ["Loki:Uri"] = address });
@@ -329,21 +326,6 @@ public sealed class ServiceMantleLoggingTests : ServiceMantleIntegrationTestBase
         // The library pipeline is present and pinned to the unified release version.
         Assert.Contains("\"ServiceMantle.Logging/0.3.3\"", deps);
     }
-
-    private static async Task<WebApplication> StartFakeLokiAsync(Func<HttpContext, Task> onPush)
-    {
-        var builder = WebApplication.CreateBuilder();
-        builder.Logging.ClearProviders();
-        builder.WebHost.UseUrls("http://127.0.0.1:0");
-        var app = builder.Build();
-        app.MapPost("/loki/api/v1/push", onPush);
-        await app.StartAsync();
-        return app;
-    }
-
-    private static string ServerAddress(WebApplication app) =>
-        app.Services.GetRequiredService<IServer>().Features
-            .Get<IServerAddressesFeature>()!.Addresses.Single();
 
     /// <summary>
     /// Emits the probe events from inside a real request (the search endpoint resolves
