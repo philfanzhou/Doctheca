@@ -9,7 +9,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Doctheca.Database;
-using Doctheca.Database.Entities;
 using Doctheca.Domain.Repositories;
 using Xunit;
 
@@ -59,7 +58,7 @@ public sealed partial class DocumentStructureEndpointTests(PostgreSqlFixture dat
         using var factory = Factory();
         using var client = Admin(factory);
         var missing = Guid.NewGuid();
-        var (_, parseId) = await SeedDocumentAsync(factory, 5);
+        var (_, parseId) = await ParsedDocumentFixture.SeedAsync(factory, 5);
 
         (await client.GetAsync($"/admin/document-parses/{missing}/blocks")).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await client.GetAsync($"/admin/document-parses/{missing}/structure")).StatusCode.Should().Be(HttpStatusCode.NotFound);
@@ -95,7 +94,7 @@ public sealed partial class DocumentStructureEndpointTests(PostgreSqlFixture dat
         definition["levels"]!.AsArray().Select(l => l!["name"]!.GetValue<string>()).Should().Equal("Unit", "Section");
 
         // 2. The document chooses it through the existing metadata update.
-        var (fileId, parseId) = await SeedDocumentAsync(factory, 400);
+        var (fileId, parseId) = await ParsedDocumentFixture.SeedAsync(factory, 400);
         var assigned = await client.PutAsJsonAsync($"/admin/document-files/{fileId}/metadata", new { structureDefinitionId = definitionId });
         assigned.StatusCode.Should().Be(HttpStatusCode.OK);
         (await ReadData(await client.GetAsync($"/admin/document-files/{fileId}")))!["structureDefinitionId"]!.GetValue<string>().Should().Be(definitionId);
@@ -220,7 +219,7 @@ public sealed partial class DocumentStructureEndpointTests(PostgreSqlFixture dat
             },
         });
         var definitionId = (await ReadData(created))!["id"]!.GetValue<string>();
-        var (fileId, parseId) = await SeedDocumentAsync(factory, 30);
+        var (fileId, parseId) = await ParsedDocumentFixture.SeedAsync(factory, 30);
         (await client.PutAsJsonAsync($"/admin/document-files/{fileId}/metadata", new { structureDefinitionId = definitionId }))
             .StatusCode.Should().Be(HttpStatusCode.OK);
 
@@ -250,7 +249,7 @@ public sealed partial class DocumentStructureEndpointTests(PostgreSqlFixture dat
             name = "Concurrency",
             levels = new object[] { new { id = top, name = "A", parentLevelId = (Guid?)null }, new { id = child, name = "B", parentLevelId = top } },
         })))!["id"]!.GetValue<string>();
-        var (fileId, parseId) = await SeedDocumentAsync(factory, 200);
+        var (fileId, parseId) = await ParsedDocumentFixture.SeedAsync(factory, 200);
         await client.PutAsJsonAsync($"/admin/document-files/{fileId}/metadata", new { structureDefinitionId = definitionId });
 
         for (var round = 0; round < 5; round++)
@@ -297,29 +296,6 @@ public sealed partial class DocumentStructureEndpointTests(PostgreSqlFixture dat
         var body = await response.Content.ReadAsStringAsync();
         response.IsSuccessStatusCode.Should().BeTrue(body);
         return JsonNode.Parse(body)!["data"];
-    }
-
-    private static async Task<(string FileId, string ParseId)> SeedDocumentAsync(WebApplicationFactory<Program> factory, int blockCount)
-    {
-        using var scope = factory.Services.CreateScope();
-        var context = scope.ServiceProvider.GetRequiredService<DocthecaDbContext>();
-        var file = new DocumentFileEntity { Id = Guid.NewGuid(), FileName = $"book-{Guid.NewGuid():N}.pdf", ContentType = "application/pdf" };
-        var parse = new DocumentParseEntity { Id = Guid.NewGuid(), DocumentFileId = file.Id, Status = "parsed" };
-        context.DocumentFiles.Add(file);
-        context.DocumentParses.Add(parse);
-        context.DocumentParseBlocks.AddRange(Enumerable.Range(0, blockCount).Select(i => new DocumentParseBlockEntity
-        {
-            ParseId = parse.Id,
-            PageId = i / 10,
-            SortIndex = i % 10,
-            Sequence = i,
-            BlockType = "text",
-            TextContent = $"block {i}",
-            TextFormat = "plain",
-            BlockData = $"{{\"sequence\":{i}}}",
-        }));
-        await context.SaveChangesAsync();
-        return (file.Id.ToString(), parse.Id.ToString());
     }
 
     private static async Task<int> CountNodesAsync(WebApplicationFactory<Program> factory, string parseId)
