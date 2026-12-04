@@ -44,6 +44,13 @@ public sealed partial class DocumentStructureEndpointTests
         var page2 = await Read("?limit=2&afterSequence=1&revision=1");
         page2["data"]!["items"]![0]!["content"]!.GetValue<string>().Should().Contain("灯杆");
         page2["data"]!["hasMore"]!.GetValue<bool>().Should().BeFalse();
+        foreach (var cursor in new[] { 2, int.MaxValue })
+        {
+            var end = await Read($"?afterSequence={cursor}&revision=1");
+            end["data"]!["items"]!.AsArray().Should().BeEmpty();
+            end["data"]!["hasMore"]!.GetValue<bool>().Should().BeFalse();
+            end["data"]!["nextAfterSequence"].Should().BeNull();
+        }
         JsonNode.DeepEquals((await Read("?view=machine"))["data"], machine["data"]).Should().BeTrue();
 
         var foreign = await client.PutAsJsonAsync($"/admin/document-parses/{otherId}/review", new { baseRevision = 0, items = corrected });

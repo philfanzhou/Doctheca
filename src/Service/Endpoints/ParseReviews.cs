@@ -104,8 +104,10 @@ internal static class ParseReviews
         // Return just the requested slice and its revision from one PostgreSQL statement.
         var slice = await db.Database.SqlQuery<Slice>($"""
             SELECT revision AS "Revision", jsonb_array_length(blocks) AS "Total",
-                COALESCE((SELECT jsonb_agg(blocks -> (idx::int) ORDER BY idx)
-                          FROM generate_series({start}::bigint, LEAST({start + take - 1}, jsonb_array_length(blocks) - 1)) AS s(idx)), '[]'::jsonb)::text AS "Items"
+                (CASE WHEN {start} < jsonb_array_length(blocks)
+                      THEN jsonb_path_query_array(blocks, '$[$first to $last]',
+                          jsonb_build_object('first', {start}, 'last', {start + take - 1}))
+                      ELSE '[]'::jsonb END)::text AS "Items"
             FROM document_parse_reviews WHERE parse_id = {parseId}
             """).SingleOrDefaultAsync(ct);
         if (revision.HasValue && revision != (slice?.Revision ?? 0)) return Conflict();
