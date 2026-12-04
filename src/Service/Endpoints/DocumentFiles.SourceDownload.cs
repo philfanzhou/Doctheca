@@ -46,6 +46,11 @@ public static partial class DocumentFiles
                 await using var stream = await upstream.GetDocumentContentAsync(sourceId, ct);
                 await stream.CopyToAsync(response.Body, ct);
             }
+            else if (store is LocalFileStore local)
+            {
+                await using var stream = await local.DownloadAsync(file.FilePath!);
+                await stream.CopyToAsync(response.Body, ct);
+            }
             else
             {
                 await store.CopyToAsync(file.FilePath!, response.Body, ct);

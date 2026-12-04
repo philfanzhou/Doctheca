@@ -114,7 +114,7 @@ public partial class AuthorizationBoundaryTests
         response.StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
-    private static async Task<WebApplication> CreateAppAsync()
+    private static async Task<WebApplication> CreateAppAsync(IObjectStore? store = null)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
@@ -127,7 +127,7 @@ public partial class AuthorizationBoundaryTests
             .ReturnsAsync((new List<DocumentParse>(), 0));
         builder.Services.AddSingleton(parseService.Object);
         builder.Services.AddSingleton(Mock.Of<IDocumentFileService>());
-        builder.Services.AddSingleton(Mock.Of<IObjectStore>());
+        builder.Services.AddSingleton(store ?? Mock.Of<IObjectStore>());
         builder.Services.AddSingleton(Mock.Of<ISearchIndexService>());
         builder.Services.AddSingleton(Mock.Of<IStructaDocClient>());
         builder.Services.Configure<StructaDocOptions>(options =>

@@ -33,12 +33,6 @@ public class LocalFileStore : IObjectStore
         return Task.FromResult<Stream>(stream);
     }
 
-    public async Task CopyToAsync(string objectPath, Stream destination, CancellationToken cancellationToken)
-    {
-        await using var source = await DownloadAsync(objectPath);
-        await source.CopyToAsync(destination, cancellationToken);
-    }
-
     public Task<bool> ObjectExistsAsync(string objectPath)
     {
         var fullPath = GetFullPath(objectPath);

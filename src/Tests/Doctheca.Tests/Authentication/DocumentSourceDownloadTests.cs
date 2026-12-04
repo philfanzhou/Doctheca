@@ -111,4 +111,25 @@ public partial class AuthorizationBoundaryTests
         response.Content.Headers.ContentDisposition.Should().BeNull();
         (await response.Content.ReadAsStringAsync()).Should().NotContain("upstream-private");
     }
+
+    [Fact]
+    public async Task OriginalDownload_StreamsALegacyLocalFile()
+    {
+        var directory = Directory.CreateTempSubdirectory("doctheca-local-source-");
+        try
+        {
+            var file = new DocumentFile { FileName = "local.pdf", FilePath = "original.pdf", ContentType = "application/pdf" };
+            byte[] bytes = [0, 128, 255];
+            await File.WriteAllBytesAsync(Path.Combine(directory.FullName, file.FilePath), bytes);
+            await using var app = await CreateAppAsync(new LocalFileStore(directory.FullName));
+            Mock.Get(app.Services.GetRequiredService<IDocumentFileService>()).Setup(f => f.GetByIdAsync(file.Id)).ReturnsAsync(file);
+            using var client = app.GetTestClient();
+            client.DefaultRequestHeaders.Authorization = new("Bearer", CreateToken("admin"));
+            (await client.GetByteArrayAsync($"/admin/document-files/{file.Id}/source")).Should().Equal(bytes);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
 }
