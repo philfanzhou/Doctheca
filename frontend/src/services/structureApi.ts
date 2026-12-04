@@ -119,7 +119,8 @@ async function getParseBlocks(
   afterSequence?: number,
   limit: number = 500
 ): Promise<ApiResponse<BlockPage>> {
-  const params: Record<string, unknown> = { limit }
+  // Node boundaries are defined against the original machine sequences.
+  const params: Record<string, unknown> = { limit, view: 'machine' }
   if (afterSequence !== undefined) params.afterSequence = afterSequence
   const response = await httpClient.get(`/admin/document-parses/${parseId}/blocks`, { params })
   return response.data

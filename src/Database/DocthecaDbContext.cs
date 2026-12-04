@@ -75,6 +75,16 @@ public class DocthecaDbContext : DbContext
                 .OnDelete(DeleteBehavior.Cascade);
         });
 
+        modelBuilder.Entity<ParseReviewEntity>()
+            .HasOne<DocumentParseEntity>().WithOne().HasForeignKey<ParseReviewEntity>(r => r.ParseId)
+            .OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<ParseReviewImageEntity>(entity =>
+        {
+            entity.HasKey(i => new { i.ParseId, i.Id });
+            entity.HasOne<ParseReviewEntity>().WithMany().HasForeignKey(i => i.ParseId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
         modelBuilder.Entity<DocumentParseImageEntity>(entity =>
         {
             entity.HasIndex(e => e.ParseId);

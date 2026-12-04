@@ -81,6 +81,7 @@ public sealed class ServiceMantleSecurityHeadersTests : ServiceMantleIntegration
         "PUT /admin/structure-definitions/{id:guid}",
         "DELETE /admin/structure-definitions/{id:guid}",
         "GET /admin/document-parses/{parseId:guid}/blocks",
+        "PUT /admin/document-parses/{parseId:guid}/review",
         "GET /admin/document-parses/{parseId:guid}/structure",
         "PUT /admin/document-parses/{parseId:guid}/structure",
         "GET /admin/document-parses/{parseId:guid}/structure/nodes/{nodeId:guid}/blocks",

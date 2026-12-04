@@ -116,6 +116,26 @@ field and leaves stored labels intact.
 - `GET /admin/documents/search` gains the optional `structureNodeId` filter (`term` on `structure_node_ids`): a child node returns only hits inside it, a parent returns hits from all its descendants. Every hit gains `structurePath` (null outside every node). Without the filter, the query is unchanged.
 - Repair: `POST /admin/document-parses/{parseId}/search-index` re-indexes one parse (502 `DOCTHECA_SEARCH_INDEX_FAILED` when OpenSearch rejects it); `POST /admin/search-index/reindex` re-indexes every parsed parse and returns `{ total, indexed, failed }` — run it once after the mapping step recreates the index.
 
+### Proofreading for question-bank imports
+
+Use the existing authenticated ordered-block reader for imports. Its default view is the latest saved review for **this parse ID**, falling back to its machine blocks. The response adds top-level `view` (`machine` or `reviewed`) and `revision` (0 for machine output). The existing `data.items`, cursor and image URL fields keep their shapes. Pass the first page's revision on subsequent requests, for example `GET /admin/document-parses/{parseId}/blocks?afterSequence=199&revision=2`. A change returns HTTP 409; restart from page one. To compare against the original, use `?view=machine`. Node bindings, node content, search and machine exports use their original sequence space. A new parse of the same file has its own review.
+
+Save the **complete** ordered list with `PUT /admin/document-parses/{parseId}/review`, using the same admin credentials and CSRF handling as other admin writes. Collect all pages before replacing the list. Keep IDs of retained blocks, generate UUIDs for inserted blocks, and order the array as it should be read. The server assigns consecutive sequences starting at zero and generates image URLs. Omitted blocks are removed from the reviewed view. Send the revision returned by the effective reader as `baseRevision`; HTTP 409 means another save won or the parse is incomplete. An invalid image reference or block returns HTTP 400 and leaves the previous review intact.
+
+Example body for a two-block parse:
+
+```json
+{
+  "baseRevision": 0,
+  "items": [
+    { "id": "785dd988-e025-4c03-bc37-be324795ede5", "pageNumber": 5, "blockType": "formula", "content": "\\frac{DP}{DQ}", "contentFormat": "latex" },
+    { "id": "5314dc3e-8db1-4715-b860-c9c7022bfd87", "pageNumber": 5, "blockType": "text", "content": "Find the length of NP.", "contentFormat": "plain" }
+  ]
+}
+```
+
+Optional block fields also include `pageLabel`, `subType` and `imageId`. For a missing diagram, choose a new image UUID, reference it on an image block, and include `newImages: [{ "id": "...", "contentType": "image/png", "content": "<base64 image bytes>" }]` in the same save. Supported uploads are PNG and JPEG, up to 8 MiB per image, subject to the host request limit. Existing image IDs only need a reference and must belong to this parse. The ordered list and its new image bytes commit together. A successful write returns `data.revision`. The normal authenticated parse-image URL serves both kinds of images. Replacing a review removes newly supplied images that it no longer references. Machine assets and blocks retain their original values.
+
 ## Admin Console
 
 - **结构定义** (sidebar, `#structures`): list, create, edit and delete definitions; each level has a name, optional parent and default-false 音频必需 checkbox, can be reordered, and the hierarchy is previewed. Saved required levels carry a visible policy indicator; errors appear beside the level. The editor explains that audio saves enforce this policy and policy edits retain existing recordings for review.
