@@ -42,10 +42,12 @@ public sealed partial class AdminHostedFrontendTests
         upstream.Setup(u => u.GetAssetsAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync([]);
         upstream.Setup(u => u.GetMarkdownAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync("Paragraph");
         await using var h = await Open(settings: new Dictionary<string, string?> { ["StructaDoc:BaseUrl"] = "http://structadoc.test", ["StructaDoc:ApiKey"] = "test-only" }, configureServices: services => { services.RemoveAll<IStructaDocClient>(); services.AddSingleton(upstream.Object); });
+        var otherBook = new DocumentFileEntity { FileName = "Book without a source" };
         Guid definitionId, unitId, sectionId;
         using (var scope = h.Factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<DocthecaDbContext>();
+            db.DocumentFiles.Add(otherBook);
             var definition = new StructureDefinitionEntity { Name = "Book authoring " + Guid.NewGuid() }; db.StructureDefinitions.Add(definition); definitionId = definition.Id;
             var unit = new StructureLevelEntity { DefinitionId = definition.Id, Name = "Unit" }; db.StructureLevels.Add(unit); unitId = unit.Id;
             var section = new StructureLevelEntity { DefinitionId = definition.Id, Name = "Section", ParentLevelId = unit.Id, SortOrder = 1 }; db.StructureLevels.Add(section); sectionId = section.Id; await db.SaveChangesAsync();
@@ -106,6 +108,11 @@ public sealed partial class AdminHostedFrontendTests
         await Assertions.Expect(downloadLink).ToHaveAttributeAsync("href", $"/admin/document-files/{fileId}/source");
         var download = await h.Page.RunAndWaitForDownloadAsync(() => downloadLink.ClickAsync());
         Assert.Equal(original, await File.ReadAllBytesAsync((await download.PathAsync())!));
+        await h.Page.GotoAsync($"{h.Origin}/#detail/{otherBook.Id}");
+        await Assertions.Expect(h.Page.Locator(".page-title")).ToHaveTextAsync(otherBook.FileName);
+        await Assertions.Expect(downloadLink).ToHaveCountAsync(0);
+        await h.Page.GotoAsync($"{h.Origin}/#detail/{fileId}");
+        await Assertions.Expect(downloadLink).ToHaveAttributeAsync("href", $"/admin/document-files/{fileId}/source");
         await Assertions.Expect(h.Page.GetByRole(AriaRole.Button, new() { Name = "VLM 解析", Exact = true })).ToBeVisibleAsync();
         await h.Page.GetByRole(AriaRole.Button, new() { Name = "VLM 解析", Exact = true }).ClickAsync();
         await Assertions.Expect(h.Page.GetByRole(AriaRole.Button, new() { Name = "结构标注", Exact = true })).ToBeVisibleAsync(new() { Timeout = 25000 });
