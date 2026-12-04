@@ -221,20 +221,33 @@ public sealed class StructaDocClient : IStructaDocClient
         return await response.Content.ReadAsStringAsync(ct);
     }
 
+    public async Task<Stream> GetDocumentContentAsync(Guid documentId, CancellationToken ct = default)
+    {
+        var response = await SendAsync(
+            new HttpRequestMessage(HttpMethod.Get, $"api/v1/documents/{documentId:D}/content"),
+            "get-document-content", ct, HttpCompletionOption.ResponseHeadersRead);
+        // No Range was requested. Never serve a partial response as the complete original.
+        return await OpenContentAsync(response, response.StatusCode == HttpStatusCode.OK, "document", ct);
+    }
+
     public async Task<Stream> GetAssetContentAsync(Guid parseRunId, Guid assetId, CancellationToken ct = default)
     {
         var response = await SendAsync(
             new HttpRequestMessage(HttpMethod.Get, $"api/v1/parse-runs/{parseRunId:D}/assets/{assetId:D}/content"),
             "get-asset-content", ct, HttpCompletionOption.ResponseHeadersRead);
+        return await OpenContentAsync(response, response.IsSuccessStatusCode, "image", ct);
+    }
 
-        if (!response.IsSuccessStatusCode)
+    private static async Task<Stream> OpenContentAsync(HttpResponseMessage response, bool accepted, string kind, CancellationToken ct)
+    {
+        if (!accepted)
         {
             using (response)
             {
                 // Asset bytes are also served to anonymous internal callers. Never consume
                 // provider error text or headers into diagnostics on this shared boundary.
                 var status = (int)response.StatusCode;
-                throw new StructaDocException("StructaDoc image content request failed.", status,
+                throw new StructaDocException($"StructaDoc {kind} content request failed.", status,
                     status is 408 or 429 || status >= 500);
             }
         }

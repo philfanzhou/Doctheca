@@ -10,6 +10,9 @@ public interface IStructaDocClient
     Task<DocumentResponse> UploadDocumentAsync(
         string fileName, string contentType, Stream content, CancellationToken ct = default);
 
+    /// <summary>Open the original uploaded bytes. The caller owns the returned stream.</summary>
+    Task<Stream> GetDocumentContentAsync(Guid documentId, CancellationToken ct = default);
+
     /// <summary>
     /// Create a Parse Run for a document. The idempotency key makes retries after crashes safe;
     /// a replayed submission returns the original run.

@@ -6,7 +6,7 @@ namespace Doctheca.Service.Endpoints;
 
 /// <summary>
 /// The administrator's document library under <c>/admin/document-files</c>: authoring (create,
-/// first source, tree), upload, listing, detail, parsing, metadata and deletion. All JSON, all
+/// first source, tree), upload, source download, listing, detail, parsing, metadata and deletion, all
 /// behind <c>DocthecaAdmin</c>.
 /// </summary>
 public static partial class DocumentFiles
@@ -25,6 +25,7 @@ public static partial class DocumentFiles
 
     public static WebApplication MapDocumentFiles(this WebApplication app)
     {
+        app.MapSourceDownload();
         // The whole group answers JSON. The export endpoints live in separately created route
         // groups (DocumentExport) and the parse image proxy in the document-parses group, so
         // neither inherits this marker.

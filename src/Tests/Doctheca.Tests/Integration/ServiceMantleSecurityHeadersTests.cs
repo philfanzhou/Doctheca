@@ -107,6 +107,7 @@ public sealed class ServiceMantleSecurityHeadersTests : ServiceMantleIntegration
     // Endpoints that must exist but must NOT carry the marker (rendering contracts).
     private static readonly string[] ExpectedUnmarked =
     [
+        "GET /admin/document-files/{id:guid}/source",
         "GET /admin/document-parses/{parseId:guid}/images/{imageId:guid}/content",
         "GET /admin/document-files/{id:guid}/export/markdown",
         "GET /admin/document-files/{id:guid}/export/html",
