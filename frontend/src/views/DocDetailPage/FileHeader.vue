@@ -27,6 +27,7 @@ const emit = defineEmits<{
       </div>
     </div>
     <div class="page-actions">
+      <a v-if="props.detail.hasSource" class="btn btn-ghost btn-sm" :href="`/admin/document-files/${props.detail.id}/source`">下载原件</a>
       <button v-if="props.detail.hasSource" class="btn btn-sm" :disabled="props.parsing" @click="emit('parse', 'vlm')">
         <span v-html="iconHtml('zap')"></span>VLM 解析
       </button>

@@ -1,4 +1,4 @@
-import { ref, onMounted, onUnmounted, watch, inject } from 'vue'
+import { ref, onMounted, onUnmounted, inject } from 'vue'
 import { ElMessageBox } from 'element-plus'
 import { deleteDocumentFile, getDocumentFile, parseDocumentFile } from '../../services/documentApi'
 import { deleteDocumentParse } from '../../services/parseApi'
@@ -15,6 +15,7 @@ export function useDocumentDetail(docId: string | null | undefined) {
   const parsing = ref(false)
   const deleting = ref<string | null>(null)
   const pollTimer = ref<number | null>(null)
+  let unmounted = false
 
   async function loadDetail() {
     if (!docId) return
@@ -34,7 +35,7 @@ export function useDocumentDetail(docId: string | null | undefined) {
   }
 
   function startPolling() {
-    if (pollTimer.value !== null) return
+    if (unmounted || pollTimer.value !== null) return
     pollTimer.value = window.setInterval(async () => {
       if (!docId) return
       try {
@@ -113,15 +114,10 @@ export function useDocumentDetail(docId: string | null | undefined) {
     }
   }
 
-  watch(() => docId, () => {
-    stopPolling()
-    detail.value = null
-    loadDetail()
-  })
-
   onMounted(loadDetail)
 
   onUnmounted(() => {
+    unmounted = true
     stopPolling()
   })
 

@@ -217,7 +217,7 @@ provide('backToDocs', backToDocs)
         @logout="handleLogout"
       />
       <main class="view" ref="viewRef">
-        <component :is="currentComponent" :doc-id="state.docId" :document-mode="state.page === 'document-audio'" />
+        <component :is="currentComponent" :key="state.docId ?? state.page" :doc-id="state.docId" :document-mode="state.page === 'document-audio'" />
       </main>
     </div>
   </div>

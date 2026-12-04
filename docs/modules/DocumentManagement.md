@@ -34,6 +34,10 @@ Pagination via `page`/`pageSize`; `fileName` fuzzy search; `parseStatus` filter 
 - Dual-path image URLs: **new parses** (with `structadoc_parse_run_id`) → proxy endpoint `/admin/document-parses/{parseId}/images/{imageId}/content`; **legacy parses** → OSS presigned URL (3600s, falling back to the original path on failure).
 - Image references inside the markdown are replaced according to the same source.
 
+### GET /admin/document-files/{id}/source
+
+An administrator can open `/#detail/{id}` and select **下载原件** to download the source for that Doctheca document. The action is available as soon as a source is attached, before any parse.
+
 ### PUT /admin/document-files/{id}/metadata
 
 Updates `subject`/`grade`/`year` (null fields are not modified); best-effort OpenSearch sync (update_by_query), failures only log a Warning. The optional `structureDefinitionId` field chooses the document's structure definition (`""` clears it; 400 for an unknown id; 409 `DOCTHECA_DOCUMENT_STRUCTURE_IN_USE` while marked nodes exist) and is validated before the other fields are applied — see [DocumentStructure](./DocumentStructure.md).

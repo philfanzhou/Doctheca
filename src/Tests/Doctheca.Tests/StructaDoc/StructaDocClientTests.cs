@@ -13,6 +13,33 @@ public class StructaDocClientTests
 {
     private const string ApiKey = "sd1.00000000000000000000000000000000.test-secret";
 
+    [Theory]
+    [InlineData(HttpStatusCode.OK)]
+    [InlineData(HttpStatusCode.PartialContent)]
+    public async Task OriginalDownload_UsesScopedDocumentRouteAndRequiresFullResponse(HttpStatusCode status)
+    {
+        var id = Guid.NewGuid();
+        byte[] bytes = [0, 1, 254, 255];
+        var client = CreateClient(request =>
+        {
+            request.Method.Should().Be(HttpMethod.Get);
+            request.RequestUri!.AbsolutePath.Should().Be($"/api/v1/documents/{id:D}/content");
+            request.Headers.Authorization!.Scheme.Should().Be("ApiKey");
+            return new HttpResponseMessage(status) { Content = new ByteArrayContent(bytes) };
+        });
+        if (status == HttpStatusCode.OK)
+        {
+            await using var stream = await client.GetDocumentContentAsync(id);
+            using var output = new MemoryStream();
+            await stream.CopyToAsync(output);
+            output.ToArray().Should().Equal(bytes);
+        }
+        else
+        {
+            await Assert.ThrowsAsync<StructaDocException>(() => client.GetDocumentContentAsync(id));
+        }
+    }
+
     [Fact]
     public async Task UploadDocumentAsync_SendsMultipartWithApiKeyHeader()
     {

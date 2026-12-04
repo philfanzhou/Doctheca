@@ -27,7 +27,7 @@ using Xunit;
 
 namespace Doctheca.Tests.Authentication;
 
-public class AuthorizationBoundaryTests
+public partial class AuthorizationBoundaryTests
 {
     private const string Issuer = "test-issuer";
     private const string Audience = "test-audience";
@@ -114,7 +114,7 @@ public class AuthorizationBoundaryTests
         response.StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
-    private static async Task<WebApplication> CreateAppAsync()
+    private static async Task<WebApplication> CreateAppAsync(IObjectStore? store = null)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
@@ -127,9 +127,14 @@ public class AuthorizationBoundaryTests
             .ReturnsAsync((new List<DocumentParse>(), 0));
         builder.Services.AddSingleton(parseService.Object);
         builder.Services.AddSingleton(Mock.Of<IDocumentFileService>());
-        builder.Services.AddSingleton(Mock.Of<IObjectStore>());
+        builder.Services.AddSingleton(store ?? Mock.Of<IObjectStore>());
         builder.Services.AddSingleton(Mock.Of<ISearchIndexService>());
         builder.Services.AddSingleton(Mock.Of<IStructaDocClient>());
+        builder.Services.Configure<StructaDocOptions>(options =>
+        {
+            options.BaseUrl = "http://structadoc.test";
+            options.ApiKey = "test-only";
+        });
         builder.Services.AddSingleton<ImageContentSource>();
 
         builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
@@ -166,6 +171,8 @@ public class AuthorizationBoundaryTests
         app.UseAuthentication();
         app.UseAuthorization();
         app.MapDocumentParses();
+        app.MapSourceDownload();
+        app.MapGroup("/admin/document-files").RequireAuthorization(AuthorizationPolicies.Admin).MapUpload();
         app.MapGet("/health", () => Results.Ok());
         app.MapGet("/", () => Results.Ok());
         app.MapFallback(() => Results.Ok());

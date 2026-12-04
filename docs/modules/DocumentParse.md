@@ -93,7 +93,7 @@ not logged. No remote annotation backfill/re-sync or new UI is introduced. Deplo
 
 ## StructaDoc Client Contract Summary (IStructaDocClient)
 
-- Authentication: `Authorization: ApiKey <credential>`, requiring the `documents:write`, `parses:read`, `parses:write` scopes.
+- Authentication: `Authorization: ApiKey <credential>`, requiring the `documents:write`, `parses:read`, `parses:write` scopes. Grant `documents:read` to the Doctheca client to enable downloading originals via `GET /api/v1/documents/{id}/content`.
 - `POST /api/v1/documents` (multipart field `file`, 201); `POST /api/v1/documents/{id}/parse-runs` (201 first time / 200 + `Idempotency-Replayed` on replay).
 - `GET /api/v1/parse-runs/{id}`: terminal states are only `succeeded` / `failed` / `cancelled`.
 - `GET .../blocks?limit=1000&afterSequence=`: must follow `nextSequence` paging until null.

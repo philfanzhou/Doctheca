@@ -30,6 +30,7 @@ Main admin endpoints:
 | POST | `/admin/document-files/upload` | Upload a document |
 | GET | `/admin/document-files` | Document list |
 | GET | `/admin/document-files/{id}` | Document details |
+| GET | `/admin/document-files/{id}/source` | Download the original file as an attachment, including before parsing |
 | PUT | `/admin/document-files/{id}/metadata` | Update metadata |
 | POST | `/admin/document-files/{id}/parse` | Trigger parsing |
 | DELETE | `/admin/document-files/{id}` | Delete a document |
@@ -39,6 +40,8 @@ Main admin endpoints:
 | GET | `/admin/document-files|document-parses/.../export/*` | Export |
 
 The document and parse lists accept positive `page` and `pageSize` values. Both return HTTP 400 if either value is nonpositive or the requested row offset exceeds 2,147,483,647.
+
+Source downloads use the same administrator authorization as document details. The response contains the original bytes and the document's media type, including for legacy storage. A missing document or source returns 404 (`DOCTHECA_SOURCE_NOT_FOUND`). A storage failure or rejected upstream credential returns 502 (`DOCTHECA_SOURCE_UNAVAILABLE`); an unconfigured StructaDoc connection for a StructaDoc-backed document returns 503. If a transfer fails after headers have been sent, the connection is aborted. A source download requires neither a parse nor a marked structure.
 
 ## Anonymous Entry Points
 
