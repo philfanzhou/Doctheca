@@ -91,6 +91,8 @@ public sealed class StructureMigrationTests(PostgreSqlMigrationFixture fixture) 
 
             // Apply the documented down scripts newest first.
             await MigrationGoldenStates.ExecuteRawAsync(context, await File.ReadAllTextAsync(
+                RollbackScriptPath(MigrationExecutor.AddParseReviewsMigrationId)));
+            await MigrationGoldenStates.ExecuteRawAsync(context, await File.ReadAllTextAsync(
                 RollbackScriptPath(MigrationExecutor.AddDocumentOwnedStructureMigrationId)));
             await MigrationGoldenStates.ExecuteRawAsync(context, await File.ReadAllTextAsync(
                 RollbackScriptPath(MigrationExecutor.AddRequiredStructureLevelsMigrationId)));

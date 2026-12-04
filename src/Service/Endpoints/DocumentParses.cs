@@ -11,6 +11,9 @@ using Doctheca.Domain.Services;
 using Doctheca.Service.Audio;
 using Doctheca.Service.Parsing;
 using Doctheca.Service.StructaDoc;
+using Doctheca.Database;
+using Doctheca.Database.Entities;
+using Microsoft.EntityFrameworkCore;
 
 namespace Doctheca.Service.Endpoints;
 
@@ -144,6 +147,7 @@ public static class DocumentParses
         Guid imageId,
         IDocumentParseService parseService,
         ImageContentSource imageSource,
+        [FromServices] DocthecaDbContext db,
         CancellationToken cancellationToken)
     {
         var parse = await parseService.GetByIdAsync(parseId);
@@ -153,7 +157,13 @@ public static class DocumentParses
         var images = await parseService.GetImagesByParseIdAsync(parseId);
         var image = images.Find(img => img.Id == imageId);
         if (image == null)
-            return Results.NotFound(new { success = false, message = "Image not found", errorCode = "DOCTHECA_IMAGE_NOT_FOUND" });
+        {
+            var reviewed = await db.Set<ParseReviewImageEntity>().AsNoTracking()
+                .SingleOrDefaultAsync(i => i.ParseId == parseId && i.Id == imageId, cancellationToken);
+            return reviewed == null
+                ? Results.NotFound(new { success = false, message = "Image not found", errorCode = "DOCTHECA_IMAGE_NOT_FOUND" })
+                : Results.File(reviewed.Content, reviewed.ContentType, enableRangeProcessing: true);
+        }
 
         try
         {

@@ -86,7 +86,7 @@ public sealed class DocumentOwnedStructureTests(PostgreSqlMigrationFixture fixtu
         var rows = await LegacyRowsAsync(context);
         var columns = await MigrationGoldenStates.ReadColumnShapeAsync(context, MigrationExecutor.PreOwnershipTableNames);
         var constraints = await MigrationGoldenStates.ReadConstraintShapeAsync(context, MigrationExecutor.PreOwnershipTableNames);
-        await new MigrationExecutor(context).ExecuteAsync();
+        await context.GetService<IMigrator>().MigrateAsync(Current);
         if (sql) await MigrationGoldenStates.ExecuteRawAsync(context, await File.ReadAllTextAsync(StructureMigrationTests.RollbackScriptPath(Current)));
         else await context.GetService<IMigrator>().MigrateAsync(Previous);
         (await LegacyRowsAsync(context)).Should().Equal(rows);
@@ -106,6 +106,7 @@ public sealed class DocumentOwnedStructureTests(PostgreSqlMigrationFixture fixtu
     {
         var seed = await SeedAsync();
         using var context = fixture.CreateContext(_database);
+        await context.GetService<IMigrator>().MigrateAsync(Current);
         if (mutation == "unbound") await context.DocumentStructureNodes.ExecuteUpdateAsync(set => set
             .SetProperty(node => node.ParseId, (Guid?)null).SetProperty(node => node.StartSequence, (int?)null).SetProperty(node => node.EndSequence, (int?)null));
         if (mutation == "origin-deleted") await new DocumentParseRepository(context).DeleteAsync(seed.Parse);
@@ -447,7 +448,7 @@ public sealed class DocumentOwnedStructureTests(PostgreSqlMigrationFixture fixtu
     private static async Task<List<string>> RowsAsync(DocthecaDbContext context, bool all)
     {
         var rows = new List<string>();
-        foreach (var table in all ? MigrationExecutor.AllTableNames : MigrationExecutor.PreOwnershipTableNames)
+        foreach (var table in all ? MigrationExecutor.OwnershipTableNames : MigrationExecutor.PreOwnershipTableNames)
         {
             await context.Database.OpenConnectionAsync();
             try

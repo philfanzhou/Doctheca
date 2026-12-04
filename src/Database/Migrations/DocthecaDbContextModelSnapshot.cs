@@ -17,7 +17,7 @@ namespace Doctheca.Database.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.13")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -70,8 +70,8 @@ namespace Doctheca.Database.Migrations
 
                     b.Property<long>("StructureBindingGeneration")
                         .ValueGeneratedOnAdd()
-                        .HasDefaultValue(0L)
                         .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
                         .HasColumnName("structure_binding_generation");
 
                     b.Property<Guid?>("StructureDefinitionId")
@@ -237,8 +237,8 @@ namespace Doctheca.Database.Migrations
 
                     b.Property<long>("ExpectedBindingGeneration")
                         .ValueGeneratedOnAdd()
-                        .HasDefaultValue(0L)
                         .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
                         .HasColumnName("expected_binding_generation");
 
                     b.Property<string>("ExternalTaskId")
@@ -529,6 +529,51 @@ namespace Doctheca.Database.Migrations
                     b.ToTable("document_structure_trees");
                 });
 
+            modelBuilder.Entity("Doctheca.Database.Entities.ParseReviewEntity", b =>
+                {
+                    b.Property<Guid>("ParseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("parse_id");
+
+                    b.Property<string>("Blocks")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("blocks");
+
+                    b.Property<long>("Revision")
+                        .HasColumnType("bigint")
+                        .HasColumnName("revision");
+
+                    b.HasKey("ParseId");
+
+                    b.ToTable("document_parse_reviews");
+                });
+
+            modelBuilder.Entity("Doctheca.Database.Entities.ParseReviewImageEntity", b =>
+                {
+                    b.Property<Guid>("ParseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("parse_id");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("content");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("content_type");
+
+                    b.HasKey("ParseId", "Id");
+
+                    b.ToTable("document_parse_review_images");
+                });
+
             modelBuilder.Entity("Doctheca.Database.Entities.StructureDefinitionEntity", b =>
                 {
                     b.Property<Guid>("Id")
@@ -706,6 +751,24 @@ namespace Doctheca.Database.Migrations
                     b.HasOne("Doctheca.Database.Entities.DocumentFileEntity", null)
                         .WithMany()
                         .HasForeignKey("DocumentFileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Doctheca.Database.Entities.ParseReviewEntity", b =>
+                {
+                    b.HasOne("Doctheca.Database.Entities.DocumentParseEntity", null)
+                        .WithOne()
+                        .HasForeignKey("Doctheca.Database.Entities.ParseReviewEntity", "ParseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Doctheca.Database.Entities.ParseReviewImageEntity", b =>
+                {
+                    b.HasOne("Doctheca.Database.Entities.ParseReviewEntity", null)
+                        .WithMany()
+                        .HasForeignKey("ParseId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

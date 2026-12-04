@@ -458,3 +458,9 @@ This capability adds no schema/history/backfill, object rewrite, package, config
 The administrator audio page now previews in memory and submits additions, explicit targets, existing link edits/removals once; every retained file must satisfy the committed Required-level graph. Old clients that rely on matching to confirm links must send explicit targets, and invalid existing retained audio must be fixed/removed before the next import/review Save. Single-file DELETE remains recovery. Policy edits retain data and playback.
 
 An older binary cannot read the new namespace even though no migration was added. Stop mixed-version writers, retain audio objects, and restore a compatible image or a verified database backup with its matching image/configuration/storage set. Restoring that backup loses subsequent metadata writes. Do not delete bytes, fabricate parses or rewrite old keys to make an image-only downgrade appear compatible. The existing ownership-schema Down refusal and backup procedure still apply. See [audio usage and API](../modules/StructureAudio.md).
+
+## Parse reviews
+
+`20261204053306_AddParseReviews` adds `document_parse_reviews` (one current revision and ordered JSON blocks per parse) and `document_parse_review_images` (locally supplied PNG/JPEG bytes). Machine data requires no backfill. Removing a parse cascades to its review and uploaded review images. StructaDoc assets stay in their existing store.
+
+The old startup gate rejects newer migration history. Before rolling back, stop writers and back up or export the reviewed blocks **and** uploaded images. The [down script](rollback/20261204053306_AddParseReviews.down.sql) drops both review tables and their history entry. The original parse data survives the downgrade.

@@ -32,6 +32,7 @@ public sealed partial class DocumentStructureEndpointTests(PostgreSqlFixture dat
     });
 
     [Theory]
+    [InlineData("PUT", "/admin/document-parses/00000000-0000-0000-0000-000000000001/review")]
     [InlineData("GET", "/admin/structure-definitions")]
     [InlineData("POST", "/admin/structure-definitions")]
     [InlineData("PUT", "/admin/structure-definitions/00000000-0000-0000-0000-000000000001")]

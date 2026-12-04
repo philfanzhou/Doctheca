@@ -77,6 +77,7 @@ public sealed class RequiredPolicyMigrationTests(PostgreSqlMigrationFixture fixt
         (await context.StructureLevels.AsNoTracking().ToListAsync()).Should().OnlyContain(level => level.Required);
         if (documentedSql)
         {
+            await MigrationGoldenStates.ExecuteRawAsync(context, await File.ReadAllTextAsync(StructureMigrationTests.RollbackScriptPath(MigrationExecutor.AddParseReviewsMigrationId)));
             await MigrationGoldenStates.ExecuteRawAsync(context, await File.ReadAllTextAsync(StructureMigrationTests.RollbackScriptPath(MigrationExecutor.AddDocumentOwnedStructureMigrationId)));
             await MigrationGoldenStates.ExecuteRawAsync(context, await File.ReadAllTextAsync(StructureMigrationTests.RollbackScriptPath(Current)));
         }

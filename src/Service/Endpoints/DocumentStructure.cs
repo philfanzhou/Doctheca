@@ -1,3 +1,4 @@
+using Doctheca.Database;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -26,6 +27,7 @@ public static class DocumentStructure
             .RequireAuthorization(AuthorizationPolicies.Admin)
             .RequireServiceMantleSecurityResponseHeaders();
         parses.MapGet("/{parseId:guid}/blocks", GetBlocks);
+        parses.MapPut("/{parseId:guid}/review", ParseReviews.Save);
         parses.MapGet("/{parseId:guid}/structure", GetStructure);
         parses.MapPut("/{parseId:guid}/structure", SaveStructure);
         parses.MapGet("/{parseId:guid}/structure/nodes/{nodeId:guid}/blocks", GetNodeBlocks);
@@ -52,16 +54,28 @@ public static class DocumentStructure
         IDocumentParsePageRepository pageRepository,
         IObjectStore objectStore,
         ILoggerFactory loggerFactory,
+        [FromServices] DocthecaDbContext db,
         CancellationToken cancellationToken,
         [FromQuery] int? afterSequence = null,
-        [FromQuery] int? limit = null)
+        [FromQuery] int? limit = null,
+        [FromQuery] string? view = null,
+        [FromQuery] long? revision = null)
     {
         var parse = await parseService.GetByIdAsync(parseId);
         if (parse == null) return StructureHttpResults.ParseNotFound();
 
+        if (view is not (null or "effective" or "machine"))
+            return Results.BadRequest(new { success = false, message = "view must be effective or machine." });
+        if (view != "machine")
+        {
+            var reviewed = await ParseReviews.ReadPage(db, parseId, afterSequence, limit, revision, cancellationToken);
+            if (reviewed != null) return reviewed;
+        }
+        else if (revision is not (null or 0)) return ParseReviews.Conflict();
+
         return Results.Ok(new
         {
-            success = true,
+            success = true, view = "machine", revision = 0L,
             data = await ReadPageAsync(parse, parseService, blockRepository, pageRepository, objectStore, loggerFactory,
                 afterSequence, limit, fromSequence: null, toSequence: null, cancellationToken),
         });
