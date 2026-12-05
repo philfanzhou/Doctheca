@@ -9,7 +9,7 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.15" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.15" />
-    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
     <!-- Neutral evidence/EF primitives are shared; product naming/backfill decisions remain local. -->
     <PackageReference Include="ServiceMantle.Persistence.Relational" Version="0.3.3" />
     <PackageReference Include="ServiceMantle.Database.PostgreSql" Version="0.3.3" />
