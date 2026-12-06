@@ -15,9 +15,9 @@ import time
 import uuid
 import xml.etree.ElementTree as ET
 
-VERSION = "1.65.1"
-IMAGE = "mcr.microsoft.com/playwright/dotnet:v1.65.1-noble@sha256:d6f5dc4c392790d21671887dcfa1d37c6a9fcb088a5950d991dcea7e519a5c30"
-MANIFEST = "sha256:df96eeec15248f42b04e185679d30f65c1d127cda79a0ff97323c65fe41ac262"
+VERSION = "1.65.2"
+IMAGE = "mcr.microsoft.com/playwright/dotnet:v1.65.2-noble@sha256:11fd17569c432c119b9987c7996dbe2e9f65023149e3b449eb047099ff5c888d"
+MANIFEST = "sha256:50ec661306efbe9b6aa9dad103a116affbb0ba37081da4c16a67610934c088ca"
 ROOT = Path(__file__).resolve().parent.parent
 REPORT = ROOT / "reports/ci-test-environment.json"
 DOCKER = ["docker", "--host", "unix:///var/run/docker.sock"]

@@ -120,13 +120,13 @@ build and startup/failure-exit verification still run on the disposable hosted r
 The C# and JavaScript CodeQL checks and both complete image architectures are unchanged.
 Only `dotnet test --no-build` runs inside the prepared browser environment.
 
-The environment is the official `mcr.microsoft.com/playwright/dotnet:v1.65.1-noble`,
+The environment is the official `mcr.microsoft.com/playwright/dotnet:v1.65.2-noble`,
 pinned to OCI index
-`sha256:d6f5dc4c392790d21671887dcfa1d37c6a9fcb088a5950d991dcea7e519a5c30`
+`sha256:11fd17569c432c119b9987c7996dbe2e9f65023149e3b449eb047099ff5c888d`
 (AMD64 manifest
-`sha256:df96eeec15248f42b04e185679d30f65c1d127cda79a0ff97323c65fe41ac262`).
+`sha256:50ec661306efbe9b6aa9dad103a116affbb0ba37081da4c16a67610934c088ca`).
 It contains Chromium and Linux libraries; setup no longer downloads apt packages.
-The reviewed AMD64 image has 1,382,462,645 compressed layer bytes, so a cold pull has a
+The reviewed AMD64 image has 1,449,467,650 compressed layer bytes, so a cold pull has a
 real cost. A fresh hosted runner is not promised a warm Docker cache. The immutable
 digest is the cache identity; there is no mutable browser-cache restore key.
 
