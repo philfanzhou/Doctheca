@@ -90,6 +90,10 @@ cd frontend
 npm ci && npm run build && npm test && npm run test:e2e
 ```
 
+CodeQL excludes `cs/web/cookie-secure-not-set` through `.github/codeql/codeql-config.yml`: the
+plain-HTTP profile omits Secure on purpose, and `AdminOidcTransportTests` and
+`AdminOidcIntegrationTests` check that HTTPS callbacks set Secure and HTTP callbacks do not.
+
 ### Test prerequisites
 
 - The unit and hosting tests run everywhere the .NET SDK runs; no external service is needed.
