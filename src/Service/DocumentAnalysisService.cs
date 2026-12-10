@@ -17,6 +17,17 @@ namespace Doctheca.Service;
 /// </summary>
 public class DocumentAnalysisService : IDocumentAnalysisService
 {
+    // Tuning constants of one analysis request: the reserved output tokens, the context
+    // margin and input share used to size a chunk, the chunk multiplier, the preview
+    // truncation and the token units of the "K"/"M" context length suffixes.
+    private const int ReservedOutputTokens = 4096;
+    private const int ContextSafetyMarginTokens = 200;
+    private const double InputContextShare = 0.8;
+    private const double ChunkSizeMultiplier = 1.5;
+    private const int PreviewCharLimit = 2000;
+    private const int TokensPerKilo = 1024;
+    private const int TokensPerMillion = TokensPerKilo * TokensPerKilo;
+
     private readonly OpenAiCompatibleClient _client;
     private readonly DocumentAnalysisOptions _options;
     private readonly ILogger<DocumentAnalysisService> _logger;
@@ -60,14 +71,14 @@ public class DocumentAnalysisService : IDocumentAnalysisService
                 contextLength = await TryFetchContextLengthAsync(cancellationToken);
             }
 
-            maxTokensValue = 4096;
+            maxTokensValue = ReservedOutputTokens;
 
             if (contextLength > 0)
             {
                 // ChunkSize: use 80% of remaining context for input (20% safety margin)
-                var availableInputTokens = contextLength - 200 - maxTokensValue;
-                var safeInputTokens = (int)(availableInputTokens * 0.8);
-                var calculatedChunkSize = (int)(safeInputTokens * 1.5);
+                var availableInputTokens = contextLength - ContextSafetyMarginTokens - maxTokensValue;
+                var safeInputTokens = (int)(availableInputTokens * InputContextShare);
+                var calculatedChunkSize = (int)(safeInputTokens * ChunkSizeMultiplier);
 
                 // Cap ChunkSize to keep individual LLM calls fast and avoid timeouts.
                 const int maxChunkSize = 2_500;
@@ -116,14 +127,14 @@ public class DocumentAnalysisService : IDocumentAnalysisService
         if (value.EndsWith('K'))
         {
             if (int.TryParse(value[..^1], out var k))
-                return k * 1024;
+                return k * TokensPerKilo;
             return 0;
         }
 
         if (value.EndsWith('M'))
         {
             if (int.TryParse(value[..^1], out var m))
-                return m * 1024 * 1024;
+                return m * TokensPerMillion;
             return 0;
         }
 
@@ -182,7 +193,7 @@ public class DocumentAnalysisService : IDocumentAnalysisService
         try
         {
             // Truncate to first 2000 chars — enough for title/subject/grade identification
-            var preview = textPreview.Length > 2000 ? textPreview[..2000] : textPreview;
+            var preview = textPreview.Length > PreviewCharLimit ? textPreview[..PreviewCharLimit] : textPreview;
 
             var prompt = DocumentAnalysisPromptBuilder.Build(preview);
             var response = await _client.CallStreamingAsync(BuildRequestBody(prompt), cancellationToken);
