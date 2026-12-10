@@ -18,6 +18,7 @@ namespace Doctheca.Service.Endpoints;
 /// </summary>
 public static class DocumentStructure
 {
+    internal const int MinBlockLimit = 1;
     internal const int DefaultBlockLimit = 200;
     internal const int MaxBlockLimit = 1000;
 
@@ -197,7 +198,7 @@ public static class DocumentStructure
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var take = Math.Clamp(limit ?? DefaultBlockLimit, 1, MaxBlockLimit);
+        var take = Math.Clamp(limit ?? DefaultBlockLimit, MinBlockLimit, MaxBlockLimit);
         // One extra row tells whether another page exists without a count query.
         var blocks = await blockRepository.GetPageBySequenceAsync(parse.Id, afterSequence, take + 1, fromSequence, toSequence);
         var hasMore = blocks.Count > take;
