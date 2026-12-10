@@ -10,6 +10,21 @@ namespace Doctheca.Service.Endpoints;
 
 internal static class ParseReviews
 {
+    /// <summary>The largest number of blocks one review request may carry.</summary>
+    private const int MaxReviewBlockCount = 100000;
+
+    /// <summary>The largest block type one reviewed block may carry.</summary>
+    private const int MaxBlockTypeLength = 100;
+
+    /// <summary>The PNG signature the image content is checked against; the content must be longer than it.</summary>
+    private const int ImageSignatureLength = 8;
+
+    /// <summary>The largest reviewed image content: eight mebibytes.</summary>
+    private const int MaxImageContentBytes = 8 * 1024 * 1024;
+
+    /// <summary>The cursor that means "no sequence was given"; the page then starts at the first block.</summary>
+    private const int NoAfterSequence = -1;
+
     internal sealed record Block(Guid Id, int? PageNumber, string? PageLabel, string BlockType,
         string? SubType, string? Content, string? ContentFormat, Guid? ImageId);
     internal sealed record ImageUpload(Guid Id, string ContentType, byte[] Content);
@@ -23,14 +38,14 @@ internal static class ParseReviews
 
     internal static async Task<IResult> Save(Guid parseId, [FromBody] SaveRequest request, [FromServices] DocthecaDbContext db, CancellationToken ct)
     {
-        if (request.BaseRevision is null or < 0 || request.Items is not { Count: > 0 and <= 100000 } items)
+        if (request.BaseRevision is null or < 0 || request.Items is not { Count: > 0 and <= MaxReviewBlockCount } items)
             return Invalid("Supply baseRevision and the complete ordered list of blocks.");
         var ids = new HashSet<Guid>();
         var referenced = new HashSet<Guid>();
         foreach (var block in items)
         {
             if (block is null || block.Id == Guid.Empty || !ids.Add(block.Id) || block.PageNumber is <= 0 ||
-                string.IsNullOrWhiteSpace(block.BlockType) || block.BlockType.Length > 100 ||
+                string.IsNullOrWhiteSpace(block.BlockType) || block.BlockType.Length > MaxBlockTypeLength ||
                 block.BlockType.Contains('\0') || block.PageLabel?.Contains('\0') == true ||
                 block.SubType?.Contains('\0') == true || block.Content?.Contains('\0') == true ||
                 block.ContentFormat?.Contains('\0') == true || block.ImageId == Guid.Empty ||
@@ -86,7 +101,7 @@ internal static class ParseReviews
         return Results.Ok(new { success = true, data = new { current.Revision } });
     }
 
-    private static bool ValidImage(ImageUpload image) => image.Content is { Length: > 8 and <= 8388608 } bytes &&
+    private static bool ValidImage(ImageUpload image) => image.Content is { Length: > ImageSignatureLength and <= MaxImageContentBytes } bytes &&
         (image.ContentType switch
         {
             "image/png" => bytes.AsSpan().StartsWith((ReadOnlySpan<byte>)[137, 80, 78, 71, 13, 10, 26, 10]),
@@ -99,8 +114,8 @@ internal static class ParseReviews
     internal static async Task<IResult?> ReadPage(DocthecaDbContext db, Guid parseId, int? after, int? limit,
         long? revision, CancellationToken ct)
     {
-        var start = Math.Max(0L, (long)(after ?? -1) + 1);
-        var take = Math.Clamp(limit ?? DocumentStructure.DefaultBlockLimit, 1, DocumentStructure.MaxBlockLimit);
+        var start = Math.Max(0L, (long)(after ?? NoAfterSequence) + 1);
+        var take = Math.Clamp(limit ?? DocumentStructure.DefaultBlockLimit, DocumentStructure.MinBlockLimit, DocumentStructure.MaxBlockLimit);
         // Return just the requested slice and its revision from one PostgreSQL statement.
         var slice = await db.Database.SqlQuery<Slice>($"""
             SELECT revision AS "Revision", jsonb_array_length(blocks) AS "Total",
