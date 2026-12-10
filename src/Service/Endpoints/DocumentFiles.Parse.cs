@@ -31,7 +31,7 @@ public static partial class DocumentFiles
 
         var file = await fileService.GetByIdAsync(id);
         if (file == null)
-            return Results.NotFound(new { success = false, message = "File not found", errorCode = "DOCTHECA_FILE_NOT_FOUND" });
+            return StructureHttpResults.FileNotFound();
 
         if (!file.HasSource) return SourceRequired();
 
@@ -46,7 +46,7 @@ public static partial class DocumentFiles
         DocumentParse parse;
         try { parse = await parseService.CreateAsync(id, modelVersion); }
         catch (DocumentSourceRequiredException) { return SourceRequired(); }
-        catch (KeyNotFoundException) { return Results.NotFound(new { success = false, message = "File not found", errorCode = "DOCTHECA_FILE_NOT_FOUND" }); }
+        catch (KeyNotFoundException) { return StructureHttpResults.FileNotFound(); }
         logger.LogInformation("Document file parse requested: {Id}, ParseId={ParseId}, ModelVersion={ModelVersion}", id, parse.Id, modelVersion);
 
         return Results.Ok(new
