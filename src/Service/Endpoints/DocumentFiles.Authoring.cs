@@ -75,7 +75,7 @@ public static partial class DocumentFiles
     {
         var logger = logs.CreateLogger(nameof(DocumentFiles));
         var book = await files.GetByIdAsync(id);
-        if (book is null) return Results.NotFound(new { success = false, message = "File not found", errorCode = StructureErrorCodes.FileNotFound });
+        if (book is null) return StructureHttpResults.FileNotFound();
         if (book.HasSource) return SourceExists();
         if (!request.HasFormContentType) return StructureHttpResults.Invalid([new("file", "multipart/form-data is required")]);
         IFormCollection form;

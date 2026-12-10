@@ -30,6 +30,9 @@ internal static class StructureHttpResults
     internal static IResult ParseNotFound() =>
         Results.NotFound(new { success = false, message = "Parse record not found", errorCode = StructureErrorCodes.ParseNotFound });
 
+    internal static IResult FileNotFound() =>
+        Results.NotFound(new { success = false, message = "File not found", errorCode = StructureErrorCodes.FileNotFound });
+
     internal static object Definition(StructureDefinition definition) => new
     {
         id = definition.Id.ToString(),

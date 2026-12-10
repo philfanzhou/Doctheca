@@ -41,7 +41,7 @@ public static class DocumentExport
 
         var file = await fileService.GetByIdAsync(id);
         if (file == null)
-            return Results.NotFound(new { success = false, message = "File not found", errorCode = "DOCTHECA_FILE_NOT_FOUND" });
+            return StructureHttpResults.FileNotFound();
 
         var parse = await parseService.GetLatestByFileIdAsync(id);
         if (parse == null || parse.Status != DocumentParseStatus.Parsed)
@@ -61,7 +61,7 @@ public static class DocumentExport
 
         var file = await fileService.GetByIdAsync(id);
         if (file == null)
-            return Results.NotFound(new { success = false, message = "File not found", errorCode = "DOCTHECA_FILE_NOT_FOUND" });
+            return StructureHttpResults.FileNotFound();
 
         var parse = await parseService.GetLatestByFileIdAsync(id);
         if (parse == null || parse.Status != DocumentParseStatus.Parsed)
@@ -81,7 +81,7 @@ public static class DocumentExport
 
         var parse = await parseService.GetByIdAsync(parseId);
         if (parse == null)
-            return Results.NotFound(new { success = false, message = "Parse record not found", errorCode = "DOCTHECA_PARSE_NOT_FOUND" });
+            return StructureHttpResults.ParseNotFound();
 
         if (parse.Status != DocumentParseStatus.Parsed)
             return Results.Json(new { success = false, message = "Parse record is not parsed yet", errorCode = "DOCTHECA_PARSE_NOT_PARSED" }, statusCode: StatusCodes.Status422UnprocessableEntity);
@@ -103,7 +103,7 @@ public static class DocumentExport
 
         var parse = await parseService.GetByIdAsync(parseId);
         if (parse == null)
-            return Results.NotFound(new { success = false, message = "Parse record not found", errorCode = "DOCTHECA_PARSE_NOT_FOUND" });
+            return StructureHttpResults.ParseNotFound();
 
         if (parse.Status != DocumentParseStatus.Parsed)
             return Results.Json(new { success = false, message = "Parse record is not parsed yet", errorCode = "DOCTHECA_PARSE_NOT_PARSED" }, statusCode: StatusCodes.Status422UnprocessableEntity);

@@ -31,7 +31,7 @@ public static partial class DocumentFiles
 
         var file = await fileService.GetByIdAsync(id);
         if (file == null)
-            return Results.NotFound(new { success = false, message = "File not found", errorCode = "DOCTHECA_FILE_NOT_FOUND" });
+            return StructureHttpResults.FileNotFound();
 
         // Step 1: Collect legacy OSS paths to clean up. StructaDoc-backed parses store asset IDs
         // (not OSS paths) and their remote artifacts are owned by StructaDoc (ADR-0009).

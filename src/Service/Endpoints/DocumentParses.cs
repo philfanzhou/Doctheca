@@ -84,7 +84,7 @@ public static class DocumentParses
 
         var parse = await parseService.GetByIdAsync(parseId);
         if (parse == null)
-            return Results.NotFound(new { success = false, message = "Parse record not found", errorCode = "DOCTHECA_PARSE_NOT_FOUND" });
+            return StructureHttpResults.ParseNotFound();
 
         if (parse.StructaDocParseRunId is Guid runId)
         {
@@ -152,7 +152,7 @@ public static class DocumentParses
     {
         var parse = await parseService.GetByIdAsync(parseId);
         if (parse == null)
-            return Results.NotFound(new { success = false, message = "Parse record not found", errorCode = "DOCTHECA_PARSE_NOT_FOUND" });
+            return StructureHttpResults.ParseNotFound();
 
         var images = await parseService.GetImagesByParseIdAsync(parseId);
         var image = images.Find(img => img.Id == imageId);

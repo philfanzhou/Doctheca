@@ -25,7 +25,7 @@ public static partial class DocumentFiles
 
         var file = await fileService.GetByIdAsync(id);
         if (file == null)
-            return Results.NotFound(new { success = false, message = "File not found", errorCode = "DOCTHECA_FILE_NOT_FOUND" });
+            return StructureHttpResults.FileNotFound();
 
         var allParses = await parseService.GetByFileIdAsync(id);
         var parseResults = new List<object>();
