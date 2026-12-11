@@ -71,14 +71,6 @@ public static partial class DocumentFiles
             parsedAt = f.ParsedAt?.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'"),
         }).ToList();
 
-        return Results.Ok(new
-        {
-            success = true,
-            data,
-            total = totalFiltered,
-            page,
-            pageSize,
-            totalPages = DocumentListPaging.TotalPages(totalFiltered, pageSize)
-        });
+        return DocumentListPaging.Page(data, totalFiltered, page, pageSize);
     }
 }

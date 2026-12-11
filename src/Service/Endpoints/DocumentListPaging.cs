@@ -14,4 +14,16 @@ internal static class DocumentListPaging
 
     internal static int TotalPages(int total, int pageSize) =>
         total == 0 ? 0 : 1 + (total - 1) / pageSize;
+
+    /// <summary>The JSON envelope shared by the paged list endpoints.</summary>
+    internal static IResult Page<T>(T data, int total, int page, int pageSize) =>
+        Results.Ok(new
+        {
+            success = true,
+            data,
+            total,
+            page,
+            pageSize,
+            totalPages = TotalPages(total, pageSize)
+        });
 }
