@@ -63,6 +63,12 @@ public static class AudioImportReader
     internal const int MaxPathLength = 1000;
     internal const int MaxSegmentLength = 255;
 
+    // Buffer used to stream the bytes of one audio file.
+    internal const int ReadBufferBytes = 81920;
+
+    // Number of bytes in one mebibyte, used to render a byte count.
+    private const int BytesPerMebibyte = 1024 * 1024;
+
     private static readonly Dictionary<string, AudioFormat> Formats = new(StringComparer.OrdinalIgnoreCase)
     {
         [".mp3"] = new(".mp3", "audio/mpeg"),
@@ -245,7 +251,7 @@ public static class AudioImportReader
             length = headerLength;
             batch.ExpandedBytes += headerLength;
             if (batch.ExpandedBytes > options.MaxArchiveBytes) { batch.TooLarge = true; return; }
-            var buffer = new byte[81920];
+            var buffer = new byte[ReadBufferBytes];
             int read;
             while ((read = await stream.ReadAsync(buffer, cancellationToken)) > 0)
             {
@@ -351,5 +357,5 @@ public static class AudioImportReader
     }
 
     internal static string FormatBytes(long bytes) =>
-        bytes % (1024 * 1024) == 0 ? $"{bytes / (1024 * 1024)} MiB" : $"{bytes} bytes";
+        bytes % BytesPerMebibyte == 0 ? $"{bytes / BytesPerMebibyte} MiB" : $"{bytes} bytes";
 }
