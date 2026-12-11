@@ -61,15 +61,7 @@ public static class DocumentParses
             });
         }
 
-        return Results.Ok(new
-        {
-            success = true,
-            data,
-            total = totalCount,
-            page,
-            pageSize,
-            totalPages = DocumentListPaging.TotalPages(totalCount, pageSize)
-        });
+        return DocumentListPaging.Page(data, totalCount, page, pageSize);
     }
 
     private static async Task<IResult> DeleteDocumentParse(
