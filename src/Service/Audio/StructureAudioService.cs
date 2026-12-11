@@ -188,7 +188,7 @@ public sealed class StructureAudioService
                     using var buffer = new MemoryStream();
                     await using (var source = entry.Open())
                     {
-                        var chunk = new byte[81920]; int read;
+                        var chunk = new byte[AudioImportReader.ReadBufferBytes]; int read;
                         while ((read = await source.ReadAsync(chunk, ct)) > 0)
                         {
                             if (read > options.MaxFileBytes - buffer.Length) throw new IOException("Validated audio changed before storage.");
