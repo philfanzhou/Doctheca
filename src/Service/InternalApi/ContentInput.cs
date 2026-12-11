@@ -6,16 +6,23 @@ namespace Doctheca.Service.InternalApi;
 
 public static class ContentInput
 {
+    // Limits and defaults of one internal content request: the default and accepted page limits
+    // and the length of the hexadecimal revision value.
+    private const int DefaultLimit = 200;
+    private const int MinLimit = 1;
+    private const int MaxLimit = 1000;
+    private const int RevisionLength = 64;
+
     public static bool TryRead(IQueryCollection input, bool image, out InternalContentQuery query)
     {
-        query = new(null, 200, null);
+        query = new(null, DefaultLimit, null);
         foreach (var (key, values) in input)
         {
             if (values.Count != 1 || (key != "revision" && (image || key is not ("afterSequence" or "limit")))) return false;
             var value = values[0];
             if (key == "revision")
             {
-                if (value is null || value.Length != 64 || value.Any(character => !char.IsAsciiHexDigit(character))) return false;
+                if (value is null || value.Length != RevisionLength || value.Any(character => !char.IsAsciiHexDigit(character))) return false;
                 query = query with { Revision = value.ToLowerInvariant() };
             }
             else
@@ -24,7 +31,7 @@ public static class ContentInput
                     !int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var number)) return false;
                 if (key == "limit")
                 {
-                    if (number is < 1 or > 1000) return false;
+                    if (number is < MinLimit or > MaxLimit) return false;
                     query = query with { Limit = number };
                 }
                 else query = query with { AfterSequence = number };
