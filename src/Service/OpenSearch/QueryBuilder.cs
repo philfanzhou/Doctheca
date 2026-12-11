@@ -15,12 +15,12 @@ internal static class QueryBuilder
     {
         // Each phrase stays inside one field; never concatenate body and annotations.
         // All three fields use the same analyzer and have no field-specific boost.
-        var clauses = new[] { "text", "caption", "footnote" }.Select(field =>
+        var clauses = SearchFields.Searchable.Select(field =>
             new Dictionary<string, object>
             {
                 [phrase ? "match_phrase" : "match"] = new Dictionary<string, object>
                 {
-                    [phrase ? field + ".exact" : field] = new { query }
+                    [phrase ? field + SearchFields.ExactSuffix : field] = new { query }
                 }
             }).ToArray();
         object mainQuery = new { @bool = new { should = clauses, minimum_should_match = 1 } };
@@ -96,8 +96,8 @@ internal static class QueryBuilder
             {
                 // Highlight the field actually queried; OpenSearch does not treat a base
                 // field as a match on its .exact multi-field when require_field_match is true.
-                fields = new[] { "text", "caption", "footnote" }.ToDictionary(
-                    field => phrase ? field + ".exact" : field, _ => new { }),
+                fields = SearchFields.Searchable.ToDictionary(
+                    field => phrase ? field + SearchFields.ExactSuffix : field, _ => new { }),
                 pre_tags = new[] { "<em>" },
                 post_tags = new[] { "</em>" }
             }
