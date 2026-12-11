@@ -72,7 +72,7 @@ public class DocumentStructureRepository : IDocumentStructureRepository
             await context.Database.SqlQuery<Guid>($"SELECT id AS \"Value\" FROM structure_definitions WHERE id = {definitionId} FOR SHARE").ToListAsync(ct);
         var levels = await context.StructureLevels.Where(l => l.DefinitionId == file.StructureDefinitionId).ToDictionaryAsync(l => l.Id, ct);
         var ids = nodes.Select(n => n.Id).ToArray();
-        if (nodes.Count > 5000 || ids.Distinct().Count() != ids.Length) errors.Add(new("nodes", "at most 5000 uniquely identified nodes are allowed"));
+        if (nodes.Count > DocumentLimits.MaxNodes || ids.Distinct().Count() != ids.Length) errors.Add(new("nodes", $"at most {DocumentLimits.MaxNodes} uniquely identified nodes are allowed"));
         foreach (var foreign in await context.DocumentStructureNodes.Where(n => ids.Contains(n.Id) && n.TreeId != treeId).Select(n => n.Id).ToListAsync(ct))
             errors.Add(new((paths?.GetValueOrDefault(foreign) ?? "nodes") + ".id", "node ids cannot come from another book or a historical tree"));
         var parseIds = nodes.Where(n => n.ParseId.HasValue).Select(n => n.ParseId!.Value).Distinct().ToArray();
@@ -89,7 +89,7 @@ public class DocumentStructureRepository : IDocumentStructureRepository
         foreach (var node in nodes)
         {
             var path = paths?.GetValueOrDefault(node.Id) ?? "nodes";
-            if (string.IsNullOrWhiteSpace(node.Name) || node.Name.Length > 500) errors.Add(new(path + ".name", "names must contain 1 to 500 characters"));
+            if (string.IsNullOrWhiteSpace(node.Name) || node.Name.Length > DocumentLimits.MaxNodeNameLength) errors.Add(new(path + ".name", $"names must contain 1 to {DocumentLimits.MaxNodeNameLength} characters"));
             var parent = node.ParentId is { } parentId && byId.TryGetValue(parentId, out var found) ? found : null;
             if (!levels.TryGetValue(node.LevelId, out var level) || level.ParentLevelId != parent?.LevelId || (node.ParentId.HasValue && parent is null))
                 errors.Add(new(path + ".levelId", "levels must belong to the definition and match the parent hierarchy"));
