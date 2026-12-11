@@ -114,13 +114,13 @@ internal static class ResponseParser
 
     private static string SelectAssociatedText(JsonElement hit, JsonElement source)
     {
-        string[] fields = ["text", "caption", "footnote"];
+        string[] fields = SearchFields.Searchable;
         if (hit.TryGetProperty("highlight", out var highlights))
         {
             foreach (var field in fields)
             {
                 if ((highlights.TryGetProperty(field, out var fragments)
-                     || highlights.TryGetProperty(field + ".exact", out fragments))
+                     || highlights.TryGetProperty(field + SearchFields.ExactSuffix, out fragments))
                     && fragments.ValueKind == JsonValueKind.Array)
                 {
                     foreach (var fragment in fragments.EnumerateArray())
