@@ -55,9 +55,9 @@ public sealed class DocumentAuthoringRepository(DocthecaDbContext context) : IDo
         var file = await StructureOwnership.LockDocumentAsync(context, id, ct);
         if (file is null) return null;
         // The LLM snapshot is never written back. Recheck current values after taking the owner lock.
-        if (string.IsNullOrWhiteSpace(file.Subject) && subject?.Length <= 50) file.Subject = subject;
-        if (string.IsNullOrWhiteSpace(file.Grade) && grade?.Length <= 20) file.Grade = grade;
-        if (string.IsNullOrWhiteSpace(file.Year) && year?.Length <= 10) file.Year = year;
+        if (string.IsNullOrWhiteSpace(file.Subject) && subject?.Length <= DocumentLimits.MaxSubjectLength) file.Subject = subject;
+        if (string.IsNullOrWhiteSpace(file.Grade) && grade?.Length <= DocumentLimits.MaxGradeLength) file.Grade = grade;
+        if (string.IsNullOrWhiteSpace(file.Year) && year?.Length <= DocumentLimits.MaxYearLength) file.Year = year;
         file.UpdatedAt = DateTimeOffset.UtcNow;
         await context.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
@@ -108,7 +108,7 @@ public sealed class DocumentAuthoringRepository(DocthecaDbContext context) : IDo
         var now = DateTimeOffset.UtcNow;
         void Visit(IReadOnlyList<DocumentNodeInput> siblings, Guid? parent, string path, int depth)
         {
-            if (depth > 64 || flat.Count + siblings.Count > 5000) { errors.Add(new(path, "at most 5000 nodes and 64 nested levels are allowed")); return; }
+            if (depth > DocumentLimits.MaxDepth || flat.Count + siblings.Count > DocumentLimits.MaxNodes) { errors.Add(new(path, $"at most {DocumentLimits.MaxNodes} nodes and {DocumentLimits.MaxDepth} nested levels are allowed")); return; }
             for (var i = 0; i < siblings.Count; i++)
             {
                 var input = siblings[i]; var p = $"{path}[{i}]";
@@ -118,7 +118,7 @@ public sealed class DocumentAuthoringRepository(DocthecaDbContext context) : IDo
                 paths.TryAdd(id, p);
                 if (input.LevelId is null) errors.Add(new(p + ".levelId", "is required"));
                 var name = input.Name?.Trim();
-                if (string.IsNullOrEmpty(name) || name.Length > 500) errors.Add(new(p + ".name", "must contain 1 to 500 characters"));
+                if (string.IsNullOrEmpty(name) || name.Length > DocumentLimits.MaxNodeNameLength) errors.Add(new(p + ".name", $"must contain 1 to {DocumentLimits.MaxNodeNameLength} characters"));
                 flat.Add(new() { Id = id, DocumentFileId = documentId, TreeId = file.CurrentStructureTreeId ?? Guid.Empty,
                     ParentId = parent, LevelId = input.LevelId ?? Guid.Empty, Name = name ?? string.Empty, SortOrder = i,
                     ParseId = input.ParseId, StartSequence = input.StartSequence, EndSequence = input.EndSequence,
@@ -167,11 +167,11 @@ public sealed class DocumentAuthoringRepository(DocthecaDbContext context) : IDo
     private static List<StructureFieldError> ValidateMetadata(DocumentMetadataInput input, bool create)
     {
         var errors = new List<StructureFieldError>();
-        if ((create || input.FileName is not null) && (string.IsNullOrWhiteSpace(input.FileName) || input.FileName.Trim().Length > 500))
-            errors.Add(new("fileName", "must contain 1 to 500 characters"));
-        if (input.Subject?.Length > 50) errors.Add(new("subject", "must be at most 50 characters"));
-        if (input.Grade?.Length > 20) errors.Add(new("grade", "must be at most 20 characters"));
-        if (input.Year?.Length > 10) errors.Add(new("year", "must be at most 10 characters"));
+        if ((create || input.FileName is not null) && (string.IsNullOrWhiteSpace(input.FileName) || input.FileName.Trim().Length > DocumentLimits.MaxFileNameLength))
+            errors.Add(new("fileName", $"must contain 1 to {DocumentLimits.MaxFileNameLength} characters"));
+        if (input.Subject?.Length > DocumentLimits.MaxSubjectLength) errors.Add(new("subject", $"must be at most {DocumentLimits.MaxSubjectLength} characters"));
+        if (input.Grade?.Length > DocumentLimits.MaxGradeLength) errors.Add(new("grade", $"must be at most {DocumentLimits.MaxGradeLength} characters"));
+        if (input.Year?.Length > DocumentLimits.MaxYearLength) errors.Add(new("year", $"must be at most {DocumentLimits.MaxYearLength} characters"));
         return errors;
     }
     private static StructureResult<T> Missing<T>() => StructureResult<T>.NotFound(StructureErrorCodes.FileNotFound, "File not found");
