@@ -23,24 +23,21 @@ public static class InternalContent
         return app;
     }
 
-    private static IResult Error(int status, string code, string message) => Results.Json(new
-        { success = false, errorCode = code, message }, statusCode: status);
-    private static IResult Invalid() => Error(400, "DOCTHECA_INTERNAL_INVALID", "Invalid internal API request.");
-    private static IResult Missing() => Error(404, "DOCTHECA_INTERNAL_RESOURCE_NOT_FOUND", "Internal content not found.");
-    private static IResult Changed() => Error(409, "DOCTHECA_INTERNAL_STRUCTURE_CHANGED", "Structure content changed; restart from the first page.");
-    private static IResult Unavailable() => Error(503, "DOCTHECA_INTERNAL_IMAGE_UNAVAILABLE", "Image content is unavailable.");
+    private static IResult Missing() => InternalHttpResults.Error(404, "DOCTHECA_INTERNAL_RESOURCE_NOT_FOUND", "Internal content not found.");
+    private static IResult Changed() => InternalHttpResults.Error(409, "DOCTHECA_INTERNAL_STRUCTURE_CHANGED", "Structure content changed; restart from the first page.");
+    private static IResult Unavailable() => InternalHttpResults.Error(503, "DOCTHECA_INTERNAL_IMAGE_UNAVAILABLE", "Image content is unavailable.");
 
     private static async Task<IResult> ReadContent(string nodeId, HttpRequest request,
         IInternalContentRepository repository, CancellationToken cancellationToken)
     {
-        if (!Guid.TryParseExact(nodeId, "D", out var id) || !ContentInput.TryRead(request.Query, false, out var query)) return Invalid();
+        if (!Guid.TryParseExact(nodeId, "D", out var id) || !ContentInput.TryRead(request.Query, false, out var query)) return InternalHttpResults.Invalid();
         var result = await repository.ReadContentAsync(id, query, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         return result.Status switch
         {
             InternalContentStatus.Found => Results.Ok(new { success = true, data = result.Page }),
             InternalContentStatus.Changed => Changed(),
-            InternalContentStatus.InvalidCursor => Invalid(),
+            InternalContentStatus.InvalidCursor => InternalHttpResults.Invalid(),
             _ => Missing(),
         };
     }
@@ -58,7 +55,7 @@ public static class InternalContent
         if (!Guid.TryParseExact(nodeId, "D", out var node) || !Guid.TryParseExact(imageId, "D", out var image) ||
             !ContentInput.TryRead(context.Request.Query, true, out var query))
         {
-            await Invalid().ExecuteAsync(context);
+            await InternalHttpResults.Invalid().ExecuteAsync(context);
             return;
         }
         try
