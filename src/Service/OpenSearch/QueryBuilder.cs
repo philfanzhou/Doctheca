@@ -30,36 +30,23 @@ internal static class QueryBuilder
         if (filter != null)
         {
             // V1 filters (unchanged — zero regression)
-            if (!string.IsNullOrEmpty(filter.Subject))
-                filterClauses.Add(new { term = new { subject = new { value = filter.Subject } } });
-            if (!string.IsNullOrEmpty(filter.Grade))
-                filterClauses.Add(new { term = new { grade = new { value = filter.Grade } } });
-            if (!string.IsNullOrEmpty(filter.Year))
-                filterClauses.Add(new { term = new { year = new { value = filter.Year } } });
+            AddTermFilter(filterClauses, "subject", filter.Subject);
+            AddTermFilter(filterClauses, "grade", filter.Grade);
+            AddTermFilter(filterClauses, "year", filter.Year);
             // file_name is a keyword field; use term for exact matching
-            if (!string.IsNullOrEmpty(filter.DocumentTitle))
-                filterClauses.Add(new { term = new { file_name = new { value = filter.DocumentTitle } } });
+            AddTermFilter(filterClauses, "file_name", filter.DocumentTitle);
 
             // [Gen-2] minerU block-level filters (all term+filter; null → not added → zero regression)
-            if (!string.IsNullOrEmpty(filter.BlockType))
-                filterClauses.Add(new { term = new { block_type = new { value = filter.BlockType } } });
-            if (!string.IsNullOrEmpty(filter.BlockSubType))
-                filterClauses.Add(new { term = new { sub_type = new { value = filter.BlockSubType } } });
-            if (filter.PageNumber.HasValue)
-                filterClauses.Add(new { term = new { page_number = new { value = filter.PageNumber.Value } } });
-            if (filter.TextLevel.HasValue)
-                filterClauses.Add(new { term = new { text_level = new { value = filter.TextLevel.Value } } });
-            if (!string.IsNullOrEmpty(filter.TextFormat))
-                filterClauses.Add(new { term = new { text_format = new { value = filter.TextFormat } } });
-            if (filter.ParseId.HasValue)
-                filterClauses.Add(new { term = new { parse_id = new { value = filter.ParseId.Value.ToString() } } });
-            if (filter.DocumentFileId.HasValue)
-                filterClauses.Add(new { term = new { document_file_id = new { value = filter.DocumentFileId.Value.ToString() } } });
-            if (filter.HasImage.HasValue)
-                filterClauses.Add(new { term = new { has_image = new { value = filter.HasImage.Value } } });
+            AddTermFilter(filterClauses, "block_type", filter.BlockType);
+            AddTermFilter(filterClauses, "sub_type", filter.BlockSubType);
+            AddTermFilter(filterClauses, "page_number", filter.PageNumber);
+            AddTermFilter(filterClauses, "text_level", filter.TextLevel);
+            AddTermFilter(filterClauses, "text_format", filter.TextFormat);
+            AddTermFilter(filterClauses, "parse_id", filter.ParseId?.ToString());
+            AddTermFilter(filterClauses, "document_file_id", filter.DocumentFileId?.ToString());
+            AddTermFilter(filterClauses, "has_image", filter.HasImage);
             // Ancestors are indexed with every block, so a node matches its whole subtree.
-            if (filter.StructureNodeId.HasValue)
-                filterClauses.Add(new { term = new { structure_node_ids = new { value = filter.StructureNodeId.Value.ToString() } } });
+            AddTermFilter(filterClauses, "structure_node_ids", filter.StructureNodeId?.ToString());
         }
 
         object queryObj = filterClauses.Count > 0
@@ -110,4 +97,17 @@ internal static class QueryBuilder
 
         return searchBody;
     }
+
+    private static void AddTermFilter(List<object> clauses, string field, string? value)
+    {
+        if (!string.IsNullOrEmpty(value)) clauses.Add(TermFilter(field, value));
+    }
+
+    private static void AddTermFilter<T>(List<object> clauses, string field, T? value) where T : struct
+    {
+        if (value.HasValue) clauses.Add(TermFilter(field, value.Value));
+    }
+
+    private static object TermFilter<T>(string field, T value) =>
+        new { term = new Dictionary<string, object> { [field] = new { value } } };
 }
