@@ -20,10 +20,13 @@ namespace Doctheca.Service;
 /// </summary>
 public sealed class StructaDocParseWorker : BackgroundService
 {
+    private const int PollIntervalSeconds = 5;
+    private const int PreviewCharLimit = 2000;
+
     private readonly IServiceProvider _serviceProvider;
     private readonly ILogger<StructaDocParseWorker> _logger;
     private readonly ServiceLogContext _logContext;
-    private readonly TimeSpan _pollInterval = TimeSpan.FromSeconds(5);
+    private readonly TimeSpan _pollInterval = TimeSpan.FromSeconds(PollIntervalSeconds);
 
     public StructaDocParseWorker(
         IServiceProvider serviceProvider,
@@ -300,7 +303,9 @@ public sealed class StructaDocParseWorker : BackgroundService
             }
 
             // Extract first 2000 chars of markdown (human-readable, not JSON)
-            var textPreview = markdownContent.Length > 2000 ? markdownContent[..2000] : markdownContent;
+            var textPreview = markdownContent.Length > PreviewCharLimit
+                ? markdownContent[..PreviewCharLimit]
+                : markdownContent;
 
             _logger.LogInformation("Starting LLM metadata analysis for file {FileId}", documentFileId);
             var analysis = await llmService.AnalyzeMetadataAsync(textPreview, ct);
