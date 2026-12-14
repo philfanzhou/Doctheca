@@ -26,22 +26,19 @@ public static class InternalAudio
         context.Response.Headers.XContentTypeOptions = "nosniff";
         context.Response.Headers["Referrer-Policy"] = "no-referrer";
     }
-    private static IResult Error(int status, string code, string message) => Results.Json(new
-        { success = false, errorCode = code, message }, statusCode: status);
     private static bool TryId(string value, out Guid id)
     { id = Guid.Empty; return value.Length == 36 && Guid.TryParseExact(value, "D", out id); }
-    private static IResult Invalid() => Error(400, "DOCTHECA_INTERNAL_INVALID", "Invalid internal API request.");
-    private static IResult Missing() => Error(404, "DOCTHECA_INTERNAL_AUDIO_NOT_FOUND", "Audio not found.");
-    private static IResult Unavailable() => Error(503, "DOCTHECA_INTERNAL_AUDIO_UNAVAILABLE", "Audio is unavailable.");
+    private static IResult Missing() => InternalHttpResults.Error(404, "DOCTHECA_INTERNAL_AUDIO_NOT_FOUND", "Audio not found.");
+    private static IResult Unavailable() => InternalHttpResults.Error(503, "DOCTHECA_INTERNAL_AUDIO_UNAVAILABLE", "Audio is unavailable.");
 
     private static async Task<IResult> List(string nodeId, HttpContext context, IInternalAudioRepository repository,
         AudioSettings settings, AudioTokens tokens, TimeProvider clock)
     {
         Headers(context);
-        if (!TryId(nodeId, out var node) || context.Request.Query.Count != 0) return Invalid();
+        if (!TryId(nodeId, out var node) || context.Request.Query.Count != 0) return InternalHttpResults.Invalid();
         var read = await repository.ReadAudioAsync(node, null, context.RequestAborted);
         context.RequestAborted.ThrowIfCancellationRequested();
-        if (read is null) return Error(404, "DOCTHECA_INTERNAL_NODE_NOT_FOUND", "Node not found.");
+        if (read is null) return InternalHttpResults.Error(404, "DOCTHECA_INTERNAL_NODE_NOT_FOUND", "Node not found.");
         if (!settings.Available) return Unavailable();
         var expiry = DateTimeOffset.FromUnixTimeSeconds(clock.GetUtcNow().ToUnixTimeSeconds()).AddSeconds(settings.LinkSeconds);
         var items = read.Items.Select(audio => new InternalAudioItem(audio.Id,
@@ -63,7 +60,7 @@ public static class InternalAudio
         {
             if (!TryId(nodeId, out var node) || !TryId(audioId, out var audio) ||
                 context.Request.Query.Keys.Any(key => key != "token") || context.Request.Query["token"].Count > 1)
-            { await Invalid().ExecuteAsync(context); return; }
+            { await InternalHttpResults.Invalid().ExecuteAsync(context); return; }
             var token = context.Request.Query["token"].ToString();
             if (!tokens.TryRead(token, node, audio, out var binding)) { await Missing().ExecuteAsync(context); return; }
             var before = await repository.ReadAudioAsync(node, audio, cancellation);
