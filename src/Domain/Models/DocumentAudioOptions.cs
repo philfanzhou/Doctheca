@@ -5,16 +5,23 @@ namespace Doctheca.Domain.Models;
 /// <summary>Startup snapshot of audio import and object lifecycle settings.</summary>
 public sealed class DocumentAudioOptions
 {
+    private const long BytesPerMegabyte = 1024 * 1024;
+    private const long DefaultMaxFileBytes = 20 * BytesPerMegabyte;
+    private const long DefaultMaxArchiveBytes = 200 * BytesPerMegabyte;
+    private const int DefaultPlaybackLinkSeconds = 300;
+    private const int MinPlaybackLinkSeconds = 60;
+    private const int MaxPlaybackLinkSeconds = 3600;
+
     public const string SectionName = "DocumentAudio";
     /// <summary>Object storage prefix of every audio object, inside the configured bucket.</summary>
     public const string ObjectPrefix = "audio/";
     public const int MaxFilesPerImport = 1000;
     public const int MaxArchiveEntries = 4000;
-    public const long MultipartOverheadBytes = 1024 * 1024;
-    public long MaxFileBytes { get; set; } = 20L * 1024 * 1024;
-    public long MaxArchiveBytes { get; set; } = 200L * 1024 * 1024;
+    public const long MultipartOverheadBytes = BytesPerMegabyte;
+    public long MaxFileBytes { get; set; } = DefaultMaxFileBytes;
+    public long MaxArchiveBytes { get; set; } = DefaultMaxArchiveBytes;
 
-    public int PlaybackLinkSeconds { get; set; } = 300;
+    public int PlaybackLinkSeconds { get; set; } = DefaultPlaybackLinkSeconds;
 
     public static DocumentAudioOptions Read(Func<string, string?> setting)
     {
@@ -22,7 +29,7 @@ public sealed class DocumentAudioOptions
         options.MaxFileBytes = ReadInteger("MaxFileBytes", options.MaxFileBytes);
         options.MaxArchiveBytes = ReadInteger("MaxArchiveBytes", options.MaxArchiveBytes);
         var seconds = ReadInteger("PlaybackLinkSeconds", options.PlaybackLinkSeconds);
-        if (seconds is < 60 or > 3600) throw Invalid("PlaybackLinkSeconds");
+        if (seconds is < MinPlaybackLinkSeconds or > MaxPlaybackLinkSeconds) throw Invalid("PlaybackLinkSeconds");
         options.PlaybackLinkSeconds = (int)seconds;
         if (options.Validate() is { } error) throw new InvalidOperationException(error);
         return options;
