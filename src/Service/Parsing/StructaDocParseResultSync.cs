@@ -120,44 +120,48 @@ public sealed class StructaDocParseResultSync : IStructaDocParseResultSync
         {
             // StructaDoc pages are 1-based and nullable; legacy page_id is 0-based.
             var pageId = (block.PageNumber ?? 1) - 1;
-            perPageCounter.TryGetValue(pageId, out var currentCount);
-            perPageCounter[pageId] = currentCount + 1;
+            perPageCounter.TryGetValue(pageId, out var sortIndex);
+            perPageCounter[pageId] = sortIndex + 1;
 
-            Guid? imageId = null;
-            if (block.AssetId.HasValue && assetIdToImageId.TryGetValue(block.AssetId.Value, out var mappedImageId))
-            {
-                imageId = mappedImageId;
-            }
-
-            models.Add(new DocumentParseBlock
-            {
-                Id = Guid.NewGuid(),
-                ParseId = parseId,
-                PageId = pageId,
-                SortIndex = currentCount,
-                // Global reading order kept as-is; sort_index stays a per-page counter.
-                Sequence = block.Sequence,
-                BlockType = Truncate(block.Type, MaxTextLength) ?? "unknown",
-                TextContent = block.Content,
-                ImageId = imageId,
-                BlockData = JsonSerializer.Serialize(block, BlockDataJsonOptions),
-                CreatedAt = DateTimeOffset.UtcNow,
-                SubType = Truncate(block.Subtype, 50),
-                TextLevel = ExtractTextLevel(block.Type, block.Subtype),
-                TextFormat = Truncate(block.ContentFormat, MaxTextLength) ?? string.Empty,
-                // StructaDoc bounding boxes are normalized 0-1; local convention is 0-1000.
-                BboxX0 = Scale(block.BoundingBox?.X0),
-                BboxY0 = Scale(block.BoundingBox?.Y0),
-                BboxX1 = Scale(block.BoundingBox?.X1),
-                BboxY1 = Scale(block.BoundingBox?.Y1),
-                MineruScore = block.Confidence,
-                Caption = block.Caption,
-                Footnote = block.Footnote,
-            });
+            models.Add(MapBlock(parseId, block, pageId, sortIndex, assetIdToImageId));
         }
 
         return models;
     }
+
+    private static DocumentParseBlock MapBlock(
+        Guid parseId,
+        BlockResponse block,
+        int pageId,
+        int sortIndex,
+        IReadOnlyDictionary<Guid, Guid> assetIdToImageId) => new()
+    {
+        Id = Guid.NewGuid(),
+        ParseId = parseId,
+        PageId = pageId,
+        SortIndex = sortIndex,
+        // Global reading order kept as-is; sort_index stays a per-page counter.
+        Sequence = block.Sequence,
+        BlockType = Truncate(block.Type, MaxTextLength) ?? "unknown",
+        TextContent = block.Content,
+        ImageId = ResolveImageId(block.AssetId, assetIdToImageId),
+        BlockData = JsonSerializer.Serialize(block, BlockDataJsonOptions),
+        CreatedAt = DateTimeOffset.UtcNow,
+        SubType = Truncate(block.Subtype, 50),
+        TextLevel = ExtractTextLevel(block.Type, block.Subtype),
+        TextFormat = Truncate(block.ContentFormat, MaxTextLength) ?? string.Empty,
+        // StructaDoc bounding boxes are normalized 0-1; local convention is 0-1000.
+        BboxX0 = Scale(block.BoundingBox?.X0),
+        BboxY0 = Scale(block.BoundingBox?.Y0),
+        BboxX1 = Scale(block.BoundingBox?.X1),
+        BboxY1 = Scale(block.BoundingBox?.Y1),
+        MineruScore = block.Confidence,
+        Caption = block.Caption,
+        Footnote = block.Footnote,
+    };
+
+    private static Guid? ResolveImageId(Guid? assetId, IReadOnlyDictionary<Guid, Guid> assetIdToImageId) =>
+        assetId.HasValue && assetIdToImageId.TryGetValue(assetId.Value, out var imageId) ? imageId : null;
 
     private static float? Scale(double? value) =>
         value.HasValue ? (float)(value.Value * 1000f) : null;
