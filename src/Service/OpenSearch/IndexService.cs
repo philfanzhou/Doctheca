@@ -144,17 +144,7 @@ public sealed class IndexService : ISearchIndexService
 
     public async Task DeleteParseIndexAsync(Guid parseId)
     {
-        var indexName = _options.IndexName;
-        var deleteBody = new
-        {
-            query = new
-            {
-                term = new { parse_id = parseId.ToString() }
-            }
-        };
-
-        var json = JsonSerializer.Serialize(deleteBody);
-        var response = await _client.DeleteByQueryAsync<BytesResponse>(indexName, json);
+        var response = await DeleteByTermAsync(new { parse_id = parseId.ToString() });
 
         if (response.Success && response.HttpStatusCode == 200)
         {
@@ -168,17 +158,7 @@ public sealed class IndexService : ISearchIndexService
 
     public async Task DeleteDocumentFileIndexAsync(Guid documentFileId)
     {
-        var indexName = _options.IndexName;
-        var deleteBody = new
-        {
-            query = new
-            {
-                term = new { document_file_id = documentFileId.ToString() }
-            }
-        };
-
-        var json = JsonSerializer.Serialize(deleteBody);
-        var response = await _client.DeleteByQueryAsync<BytesResponse>(indexName, json);
+        var response = await DeleteByTermAsync(new { document_file_id = documentFileId.ToString() });
 
         if (response.Success && response.HttpStatusCode == 200)
         {
@@ -189,6 +169,10 @@ public sealed class IndexService : ISearchIndexService
             _logger.LogWarning("Failed to delete document file {FileId} search index, status code: {StatusCode}", documentFileId, response.HttpStatusCode);
         }
     }
+
+    private Task<BytesResponse> DeleteByTermAsync(object term) =>
+        _client.DeleteByQueryAsync<BytesResponse>(_options.IndexName,
+            JsonSerializer.Serialize(new { query = new { term } }));
 
     public async Task UpdateDocumentFileMetadataAsync(Guid documentFileId, string? subject, string? grade, string? year)
     {
