@@ -30,15 +30,10 @@ internal static class DocumentAnalysisResponseParser
                 return null;
             }
 
-            // Treat empty strings as null (LLM may return "" instead of null)
-            var subject = string.IsNullOrWhiteSpace(parsed.Subject) ? null : parsed.Subject.Trim();
-            var grade = string.IsNullOrWhiteSpace(parsed.Grade) ? null : parsed.Grade.Trim();
-            var year = string.IsNullOrWhiteSpace(parsed.Year) ? null : parsed.Year.Trim();
-
-            // Skip "null" string literal that some LLMs return instead of JSON null
-            subject = subject == "null" ? null : subject;
-            grade = grade == "null" ? null : grade;
-            year = year == "null" ? null : year;
+            // Treat empty strings as null, and skip "null" string literals some LLMs return.
+            var subject = NormalizeField(parsed.Subject);
+            var grade = NormalizeField(parsed.Grade);
+            var year = NormalizeField(parsed.Year);
 
             return new DocumentMetadataAnalysis
             {
@@ -52,6 +47,17 @@ internal static class DocumentAnalysisResponseParser
             logger.LogWarning(ex, "Failed to parse LLM metadata analysis response as JSON");
             return null;
         }
+    }
+
+    private static string? NormalizeField(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        var trimmed = value.Trim();
+        return trimmed == "null" ? null : trimmed;
     }
 
     /// <summary>
