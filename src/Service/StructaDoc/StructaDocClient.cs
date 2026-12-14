@@ -172,7 +172,7 @@ public sealed class StructaDocClient : IStructaDocClient
             {
                 var status = (int)response.StatusCode;
                 // Optional pages never consume upstream diagnostic text into an exception or log.
-                throw new StructaDocException("StructaDoc pages request failed.", status, status is 408 or 429 || status >= 500);
+                throw new StructaDocException("StructaDoc pages request failed.", status, IsTransientStatus(status));
             }
             var payload = await response.Content.ReadAsStringAsync(timeout.Token);
             var pages = JsonSerializer.Deserialize<List<PageResponse>>(payload, JsonOptions);
@@ -248,7 +248,7 @@ public sealed class StructaDocClient : IStructaDocClient
                 // provider error text or headers into diagnostics on this shared boundary.
                 var status = (int)response.StatusCode;
                 throw new StructaDocException($"StructaDoc {kind} content request failed.", status,
-                    status is 408 or 429 || status >= 500);
+                    IsTransientStatus(status));
             }
         }
 
@@ -312,6 +312,8 @@ public sealed class StructaDocClient : IStructaDocClient
         throw await BuildErrorAsync(response, "delete-parse-run", ct);
     }
 
+    private static bool IsTransientStatus(int statusCode) => statusCode is 408 or 429 || statusCode >= 500;
+
     private async Task<HttpResponseMessage> SendAsync(
         HttpRequestMessage request,
         string operation,
@@ -336,7 +338,7 @@ public sealed class StructaDocClient : IStructaDocClient
         HttpResponseMessage response, string operation, CancellationToken ct)
     {
         var statusCode = (int)response.StatusCode;
-        var isTransient = statusCode is 408 or 429 || statusCode >= 500;
+        var isTransient = IsTransientStatus(statusCode);
 
         // 401/403 responses carry an empty body by contract; never attempt to parse them.
         if (statusCode is 401 or 403)
