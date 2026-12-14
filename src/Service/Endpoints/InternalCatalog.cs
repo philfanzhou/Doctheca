@@ -28,8 +28,7 @@ public static class InternalCatalog
         if (!CatalogInput.TryRead(request.Query, false, out var query, out var identity)) return Invalid();
         var rows = await repository.ReadDefinitionsAsync(query, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
-        return Results.Ok(new { success = true, data = new { items = rows.Take(query.PageSize),
-            nextPageToken = rows.Count > query.PageSize ? CatalogInput.Encode(rows[query.PageSize - 1].Id, identity) : null } });
+        return Page(rows, query.PageSize, identity, row => row.Id);
     }
 
     private static async Task<IResult> Documents(HttpRequest request, IInternalCatalogRepository repository, CancellationToken cancellationToken)
@@ -39,7 +38,18 @@ public static class InternalCatalog
         cancellationToken.ThrowIfCancellationRequested();
         if (!page.DefinitionExists) return Results.NotFound(new
             { success = false, errorCode = "DOCTHECA_INTERNAL_DEFINITION_NOT_FOUND", message = "Structure definition not found." });
-        return Results.Ok(new { success = true, data = new { items = page.Items.Take(query.PageSize),
-            nextPageToken = page.Items.Count > query.PageSize ? CatalogInput.Encode(page.Items[query.PageSize - 1].Id, identity) : null } });
+        return Page(page.Items, query.PageSize, identity, item => item.Id);
     }
+
+    /// <summary>Slices a catalog page and adds a continuation token when more rows exist.</summary>
+    private static IResult Page<T>(IReadOnlyList<T> rows, int pageSize, string identity, Func<T, Guid> id) =>
+        Results.Ok(new
+        {
+            success = true,
+            data = new
+            {
+                items = rows.Take(pageSize),
+                nextPageToken = rows.Count > pageSize ? CatalogInput.Encode(id(rows[pageSize - 1]), identity) : null,
+            },
+        });
 }
