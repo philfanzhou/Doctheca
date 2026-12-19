@@ -1,0 +1,118 @@
+{
+  "total": 1308,
+  "shards": {
+    "service-a": {
+      "expected": 169,
+      "classes": [
+        "Doctheca.Tests.Integration.AdminOidcIntegrationTests",
+        "Doctheca.Tests.Integration.AudioConfigurationStartupTests",
+        "Doctheca.Tests.Integration.InternalSearchEndpointTests",
+        "Doctheca.Tests.Integration.InternalStructureEndpointTests",
+        "Doctheca.Tests.Integration.ServiceMantleOutgoingCorrelationTests",
+        "Doctheca.Tests.Integration.ServiceMantleRouteContractTests"
+      ]
+    },
+    "service-b": {
+      "expected": 158,
+      "classes": [
+        "Doctheca.Tests.Integration.DocumentSearchPageLabelTests",
+        "Doctheca.Tests.Integration.DocumentStructureEndpointTests",
+        "Doctheca.Tests.Integration.DocumentStructurePageLabelTests",
+        "Doctheca.Tests.Integration.InternalAudioEndpointTests",
+        "Doctheca.Tests.Integration.ServiceMantleHealthTests"
+      ]
+    },
+    "service-c": {
+      "expected": 67,
+      "classes": [
+        "Doctheca.Tests.Integration.AdminHostedFrontendTests",
+        "Doctheca.Tests.Integration.ServiceMantleCorrelationTests",
+        "Doctheca.Tests.Integration.ServiceMantleProblemDetailsTests",
+        "Doctheca.Tests.Integration.ServiceMantleSecurityHeadersTests",
+        "Doctheca.Tests.Integration.StructureAudioLifecycleTests"
+      ]
+    },
+    "service-d": {
+      "expected": 141,
+      "classes": [
+        "Doctheca.Tests.Integration.InternalCatalogEndpointTests",
+        "Doctheca.Tests.Integration.InternalContentEndpointTests",
+        "Doctheca.Tests.Integration.ServiceMantleHostIdentityTests",
+        "Doctheca.Tests.Integration.ServiceMantleLoggingTests",
+        "Doctheca.Tests.Integration.StructureAudioEndpointTests"
+      ]
+    },
+    "database-and-core": {
+      "expected": 773,
+      "classes": [
+        "Doctheca.Tests.Authentication.AdminOidcStoresTests",
+        "Doctheca.Tests.Authentication.AdminOidcTicketStoreTests",
+        "Doctheca.Tests.Authentication.AuthorizationBoundaryTests",
+        "Doctheca.Tests.Authentication.DocumentFileUploadAuthorizationTests",
+        "Doctheca.Tests.Authentication.ExplicitIssuerTrustTests",
+        "Doctheca.Tests.ConstantsTests",
+        "Doctheca.Tests.Database.AnnotationMigrationTests",
+        "Doctheca.Tests.Database.AudioMigrationTests",
+        "Doctheca.Tests.Database.DatabaseTargetPreparationTests",
+        "Doctheca.Tests.Database.DocumentAuthoringConcurrencyTests",
+        "Doctheca.Tests.Database.DocumentOwnedAudioMigrationTests",
+        "Doctheca.Tests.Database.DocumentOwnedStructureTests",
+        "Doctheca.Tests.Database.DocumentParsePageRepositoryTests",
+        "Doctheca.Tests.Database.HeadingClassificationMigrationTests",
+        "Doctheca.Tests.Database.MigrationExecutorTests",
+        "Doctheca.Tests.Database.MigrationOrchestrationTests",
+        "Doctheca.Tests.Database.PageMigrationTests",
+        "Doctheca.Tests.Database.ParseReviewMigrationTests",
+        "Doctheca.Tests.Database.RequiredPolicyMigrationTests",
+        "Doctheca.Tests.Database.RequiredPolicyRepositoryTests",
+        "Doctheca.Tests.Database.SchemaEvidenceBoundaryTests",
+        "Doctheca.Tests.Database.SchemaEvidenceCompatibilityTests",
+        "Doctheca.Tests.Database.StartupDatabaseHealthTests",
+        "Doctheca.Tests.Database.StartupMigrationHostTests",
+        "Doctheca.Tests.Database.StructureMigrationTests",
+        "Doctheca.Tests.DocumentAnalysisInitializationTests",
+        "Doctheca.Tests.DocumentExportLogicTests",
+        "Doctheca.Tests.DocumentFileServiceTests.DocumentFileServiceAttachTests",
+        "Doctheca.Tests.DocumentFileServiceTests.DocumentFileServiceCreateTests",
+        "Doctheca.Tests.DocumentFileServiceTests.DocumentFileServiceGetByIdTests",
+        "Doctheca.Tests.DocumentFileServiceTests.DocumentFileServiceListTests",
+        "Doctheca.Tests.DocumentParseServiceTests.DocumentParseServiceCreateTests",
+        "Doctheca.Tests.DocumentParseServiceTests.DocumentParseServiceDeleteTests",
+        "Doctheca.Tests.DocumentParseServiceTests.DocumentParseServiceGetTests",
+        "Doctheca.Tests.DocumentParseServiceTests.DocumentParseServiceImageTests",
+        "Doctheca.Tests.DocumentParseServiceTests.DocumentParseServiceListTests",
+        "Doctheca.Tests.DocumentParseServiceTests.DocumentParseServiceUpdateStatusTests",
+        "Doctheca.Tests.Hosting.CorrelationPipelineSemanticsTests",
+        "Doctheca.Tests.IndexManagerTests",
+        "Doctheca.Tests.ObjectStorage.ThumbnailHelperTests",
+        "Doctheca.Tests.OpenSearch.AnnotationSnippetTests",
+        "Doctheca.Tests.OpenSearch.CurrentBindingIndexTests",
+        "Doctheca.Tests.OpenSearch.OpenSearchAnnotationTests",
+        "Doctheca.Tests.OpenSearch.OpenSearchHeadingClassificationTests",
+        "Doctheca.Tests.OpenSearch.OpenSearchQueryBuilderTests",
+        "Doctheca.Tests.OpenSearch.OpenSearchResponseParserTests",
+        "Doctheca.Tests.OpenSearch.OpenSearchStructureSearchTests",
+        "Doctheca.Tests.Parsing.DocumentParsePageIdentityTests",
+        "Doctheca.Tests.Parsing.HeadingLevelTests",
+        "Doctheca.Tests.Parsing.ImageContentSourceTests",
+        "Doctheca.Tests.Parsing.StructaDocAnnotationSyncTests",
+        "Doctheca.Tests.Parsing.StructaDocPagesSyncTests",
+        "Doctheca.Tests.Parsing.StructaDocParseResultSyncTests",
+        "Doctheca.Tests.PostgreSqlPoolConfigurationTests",
+        "Doctheca.Tests.SearchServiceTests",
+        "Doctheca.Tests.SensitiveDataMaskerTests",
+        "Doctheca.Tests.StructaDoc.StructaDocClientTests",
+        "Doctheca.Tests.StructaDoc.StructaDocImageStreamTests",
+        "Doctheca.Tests.StructaDoc.StructaDocPagesClientTests",
+        "Doctheca.Tests.StructaDocParseWorkerTests",
+        "Doctheca.Tests.Structure.AudioImportReaderTests",
+        "Doctheca.Tests.Structure.AudioRequiredPolicyTests",
+        "Doctheca.Tests.Structure.DocumentAudioConfigurationTests",
+        "Doctheca.Tests.Structure.DocumentStructureServiceTests",
+        "Doctheca.Tests.Structure.StructureAudioMatcherTests",
+        "Doctheca.Tests.Structure.StructureDefinitionServiceTests",
+        "Doctheca.Tests.Structure.StructurePathResolverTests"
+      ]
+    }
+  }
+}

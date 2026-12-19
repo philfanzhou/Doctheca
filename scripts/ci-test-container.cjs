@@ -4,6 +4,8 @@ const path = require('node:path');
 const { spawn, spawnSync } = require('node:child_process');
 const state = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 const mode = process.argv[3];
+const testFilter = process.argv[4] || '';
+const trxName = process.argv[5] || 'doctheca-ut.trx';
 const root = path.resolve(__dirname, '..');
 const bin = path.join(root, 'src/Tests/Doctheca.Tests/bin/Release/net10.0');
 
@@ -81,9 +83,14 @@ async function main() {
     return child(state.node, ['-e', 'setTimeout(() => {}, 120000)']);
   }
   if (mode !== 'test') throw new Error('CI_TEST_UNKNOWN_PHASE');
-  console.log('CI full suite starting; setup has completed.');
-  return child(state.dotnet, ['test', 'src/Doctheca.sln', '--configuration', 'Release', '--no-build',
-    '--logger', 'trx;LogFileName=doctheca-ut.trx', '--results-directory', 'reports']);
+  if (testFilter && (testFilter.length > 8000 || !/^[A-Za-z0-9_.~=|!() ]+$/.test(testFilter)))
+    throw new Error('CI_TEST_FILTER_INVALID');
+  if (!/^[A-Za-z0-9_-]+\.trx$/.test(trxName)) throw new Error('CI_TEST_RESULT_NAME_INVALID');
+  const dotnetArgs = ['test', 'src/Doctheca.sln', '--configuration', 'Release', '--no-build',
+    '--logger', `trx;LogFileName=${trxName}`, '--results-directory', 'reports'];
+  if (testFilter) dotnetArgs.push('--filter', testFilter);
+  console.log(testFilter ? `CI test shard starting (${trxName}); setup has completed.` : 'CI full suite starting; setup has completed.');
+  return child(state.dotnet, dotnetArgs);
 }
 main().then(code => { process.exitCode = code; }).catch(error => {
   // Do not print subprocess environments or browser/network diagnostics.

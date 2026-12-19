@@ -15,6 +15,9 @@ from unittest.mock import patch
 spec = importlib.util.spec_from_file_location("ci_environment", Path(__file__).with_name("ci-test-environment.py"))
 ci = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(ci)
+verify_spec = importlib.util.spec_from_file_location("verify_results", Path(__file__).with_name("verify-ci-test-results.py"))
+verify_results = importlib.util.module_from_spec(verify_spec)
+verify_spec.loader.exec_module(verify_results)
 
 
 class EnvironmentFailures(unittest.TestCase):
@@ -94,6 +97,101 @@ class EnvironmentFailures(unittest.TestCase):
                     self.assertEqual(calls[0], ci.DOCKER + ["stop", "--time", "10", name])
                 self.assertNotIn("--privileged", args)
                 self.assertNotIn("--env-file", args)
+
+    def test_shard_manifest_covers_the_suite_once(self):
+        manifest = json.loads(ci.SHARD_MANIFEST.read_text())
+        self.assertEqual(manifest["total"], 1308)
+        seen = set()
+        expected = 0
+        for name, entry in manifest["shards"].items():
+            self.assertRegex(name, "^[a-z0-9-]+$")
+            self.assertGreater(len(entry["classes"]), 0)
+            for cls in entry["classes"]:
+                self.assertTrue(cls.startswith("Doctheca.Tests."), cls)
+                self.assertNotIn(cls, seen)
+                seen.add(cls)
+            filter_expression = ci.shard_filter(entry)
+            self.assertTrue(filter_expression.startswith("FullyQualifiedName~"))
+            self.assertIn("|FullyQualifiedName~", filter_expression)
+            expected += entry["expected"]
+        self.assertEqual(expected, 1308)
+
+    def test_test_phase_passes_selection_to_container(self):
+        manifest = json.loads(ci.SHARD_MANIFEST.read_text())
+        cases = [
+            (["helper", "test", "--shard", "service-a"],
+             ci.shard_filter(manifest["shards"]["service-a"]), "doctheca-ut-service-a.trx"),
+            (["helper", "test", "--filter", "FullyQualifiedName~Doctheca.Tests.ConstantsTests."],
+             "FullyQualifiedName~Doctheca.Tests.ConstantsTests.", "doctheca-ut.trx"),
+            (["helper", "test"], None, "doctheca-ut.trx"),
+        ]
+        for argv, expected_filter, expected_trx in cases:
+            with self.subTest(argv=argv), tempfile.TemporaryDirectory() as temporary:
+                report = Path(temporary) / "reports/environment.json"
+                with patch.object(ci, "REPORT", report), patch.object(ci, "toolchain", return_value={}), \
+                     patch.object(ci, "image_identity", return_value="sha256:image"), \
+                     patch.object(ci, "container", return_value=0) as container, \
+                     patch("sys.argv", argv):
+                    self.assertEqual(ci.main(), 0)
+                container.assert_called_once()
+                self.assertEqual(container.call_args.args[2], "test")
+                self.assertEqual(container.call_args.kwargs["test_filter"], expected_filter)
+                self.assertEqual(container.call_args.kwargs["trx_name"], expected_trx)
+
+    def test_invalid_selection_is_rejected(self):
+        cases = [
+            (["helper", "test", "--filter", "FullyQualifiedName~X;Y"], "CI_TEST_FILTER_INVALID"),
+            (["helper", "test", "--shard", "missing"], "CI_TEST_SHARD_UNKNOWN"),
+            (["helper", "prepare", "--shard", "service-a"], "CI_TEST_FILTER_REQUIRES_TEST"),
+        ]
+        with tempfile.TemporaryDirectory() as temporary:
+            report = Path(temporary) / "reports/environment.json"
+            for argv, expected_error in cases:
+                with self.subTest(argv=argv), patch.object(ci, "REPORT", report), \
+                     patch.object(ci, "toolchain", return_value={}), \
+                     patch.object(ci, "image_identity", return_value="sha256:image"), \
+                     patch.object(ci, "container") as container, patch("sys.argv", argv):
+                    self.assertEqual(ci.main(), 1)
+                container.assert_not_called()
+                phase = json.loads(report.read_text())["phases"][-1]
+                self.assertEqual(phase["error"], expected_error)
+
+    def test_result_verification_requires_exact_counts(self):
+        def trx(cls, passed=True):
+            outcome = "Passed" if passed else "Failed"
+            passed_count = 1 if passed else 0
+            failed_count = 0 if passed else 1
+            return f"""<?xml version="1.0" encoding="utf-8"?>
+<TestRun xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <TestDefinitions>
+    <UnitTest name="{cls}.Passes" id="t1"><TestMethod className="{cls}" /></UnitTest>
+  </TestDefinitions>
+  <Results>
+    <UnitTestResult testId="t1" testName="{cls}.Passes" outcome="{outcome}" />
+  </Results>
+  <ResultSummary>
+    <Counters total="1" executed="1" passed="{passed_count}" failed="{failed_count}" error="0"
+              timeout="0" aborted="0" notExecuted="0" />
+  </ResultSummary>
+</TestRun>"""
+        manifest = {"total": 2, "shards": {
+            "one": {"expected": 1, "classes": ["Doctheca.Tests.One"]},
+            "two": {"expected": 1, "classes": ["Doctheca.Tests.Two"]},
+        }}
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            for shard, cls in (("one", "Doctheca.Tests.One"), ("two", "Doctheca.Tests.Two")):
+                folder = directory / f"unit-test-results-{shard}"
+                folder.mkdir()
+                (folder / "result.trx").write_text(trx(cls), encoding="utf-8")
+            verify_results.verify(directory, manifest, expected_total=2)
+            (directory / "unit-test-results-two" / "result.trx").write_text(
+                trx("Doctheca.Tests.Two", passed=False), encoding="utf-8")
+            with self.assertRaises(verify_results.VerificationError):
+                verify_results.verify(directory, manifest, expected_total=2)
+            (directory / "unit-test-results-two" / "result.trx").unlink()
+            with self.assertRaises(verify_results.VerificationError):
+                verify_results.verify(directory, manifest, expected_total=2)
 
 
 def linux_cancellation_probe():
