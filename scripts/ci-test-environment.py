@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 import shutil
 import signal
 import stat
@@ -21,6 +22,11 @@ MANIFEST = "sha256:50ec661306efbe9b6aa9dad103a116affbb0ba37081da4c16a67610934c08
 ROOT = Path(__file__).resolve().parent.parent
 REPORT = ROOT / "reports/ci-test-environment.json"
 DOCKER = ["docker", "--host", "unix:///var/run/docker.sock"]
+SHARD_MANIFEST = Path(__file__).resolve().parent / "ci-test-shards.json"
+FILTER_PATTERN = re.compile(r"^[A-Za-z0-9_.~=|!() ]+$")
+CLASS_PATTERN = re.compile(r"^[A-Za-z0-9_.]+$")
+SHARD_NAME_PATTERN = re.compile(r"^[a-z0-9-]+$")
+RESULT_NAME_PATTERN = re.compile(r"^[A-Za-z0-9_-]+\.trx$")
 
 
 class SetupError(Exception):
@@ -38,6 +44,38 @@ def package_version(root):
     project = ET.parse(root / "src/Tests/Doctheca.Tests/Doctheca.Tests.csproj")
     return next(p.attrib.get("Version") for p in project.iter("PackageReference")
                 if p.attrib.get("Include") == "Microsoft.Playwright")
+
+
+def validate_filter(value):
+    if not isinstance(value, str) or not value or len(value) > 8000 or not FILTER_PATTERN.fullmatch(value):
+        raise SetupError("CI_TEST_FILTER_INVALID")
+    return value
+
+
+def shard_filter(entry):
+    classes = entry.get("classes") if isinstance(entry, dict) else None
+    if (not isinstance(classes, list) or not classes or
+            not all(isinstance(cls, str) and CLASS_PATTERN.fullmatch(cls) for cls in classes)):
+        raise SetupError("CI_TEST_SHARD_INVALID")
+    return validate_filter("|".join(f"FullyQualifiedName~{cls}." for cls in classes))
+
+
+def test_selection(args):
+    if args.phase != "test":
+        if args.shard or args.filter:
+            raise SetupError("CI_TEST_FILTER_REQUIRES_TEST")
+        return None, "doctheca-ut.trx"
+    if args.shard:
+        if not SHARD_NAME_PATTERN.fullmatch(args.shard):
+            raise SetupError("CI_TEST_SHARD_INVALID")
+        manifest = json.loads(SHARD_MANIFEST.read_text())
+        entry = manifest.get("shards", {}).get(args.shard)
+        if entry is None:
+            raise SetupError("CI_TEST_SHARD_UNKNOWN")
+        return shard_filter(entry), f"doctheca-ut-{args.shard}.trx"
+    if args.filter:
+        return validate_filter(args.filter), "doctheca-ut.trx"
+    return None, "doctheca-ut.trx"
 
 
 def image_identity():
@@ -87,7 +125,7 @@ def toolchain():
             "playwrightVersion": VERSION}
 
 
-def container(state, directory, mode):
+def container(state, directory, mode, test_filter=None, trx_name="doctheca-ut.trx"):
     name = "doctheca-test-" + uuid.uuid4().hex
     state_file = directory / "state.json"
     state_file.write_text(json.dumps(state))
@@ -114,6 +152,12 @@ def container(state, directory, mode):
     for key, value in env.items():
         args += ["--env", key + "=" + value]
     args += ["--entrypoint", state["node"], IMAGE, str(ROOT / "scripts/ci-test-container.cjs"), str(state_file), mode]
+    if mode == "test":
+        if test_filter:
+            test_filter = validate_filter(test_filter)
+        if not RESULT_NAME_PATTERN.fullmatch(trx_name):
+            raise SetupError("CI_TEST_RESULT_NAME_INVALID")
+        args += [test_filter or "", trx_name]
     process = None
 
     def terminate(signum, _):
@@ -165,16 +209,22 @@ def pull_image():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("phase", choices=("prepare", "test", "probe", "cancel-probe"))
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("--shard", help="run one named shard from ci-test-shards.json")
+    selection.add_argument("--filter", help="dotnet test filter for a sharded run")
     args = parser.parse_args()
     REPORT.parent.mkdir(exist_ok=True)
     started = time.monotonic()
     record = json.loads(REPORT.read_text()) if REPORT.exists() else {"image": IMAGE, "phases": []}
     entry = {"phase": args.phase, "startedUtc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+    if args.shard:
+        entry["shard"] = args.shard
     record["phases"].append(entry)
     def terminate(signum, _):
         raise SystemExit(128 + signum)
     previous = {s: signal.signal(s, terminate) for s in (signal.SIGTERM, signal.SIGINT)}
     try:
+        test_filter, trx_name = test_selection(args)
         state = toolchain()
         identity = image_identity()
         entry["cache"] = "warm" if identity else "cold"
@@ -194,7 +244,7 @@ def main():
             directory = Path(temporary).resolve()
             for name in ("home", "cache", "tmp", "npm"):
                 (directory / name).mkdir()
-            result = container(state, directory, args.phase)
+            result = container(state, directory, args.phase, test_filter=test_filter, trx_name=trx_name)
             browser_report = directory / "browser.json"
             if browser_report.exists():
                 entry["browser"] = json.loads(browser_report.read_text())
