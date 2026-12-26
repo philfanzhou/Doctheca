@@ -459,9 +459,9 @@ git push origin v0.1.0
 
 Release candidates use the `-rc.NUMBER` suffix, e.g. `git tag -a v0.1.0-rc.1 -m "v0.1.0-rc.1"`. Tags in any other format are rejected by CI.
 
-After a tag is pushed, the full `Build & Test` and the multi-platform image build run first; once they pass, the following execute in order:
+After a tag is pushed, the full `Build & Test` must pass; then the following execute in order:
 
-1. **Publish GHCR Image**: build and push the image, with provenance and SBOM attached.
+1. **Publish GHCR Image**: build both target platforms and push the image, reusing the shared BuildKit cache at `ghcr.io/philfanzhou/doctheca:buildcache`, with provenance and SBOM attached.
 2. **Publish GitHub Release**: create a Release for the tag, record the digest of the actually published image, and attach the GitHub auto-generated changelog.
 
 A Release is created only for tags whose tests pass and whose image is pullable. When the pipeline for a tag fails, neither the image nor a Release is published; fix the cause and cut a new version number — do not move a failed tag. Re-running the pipeline for a tag that already has a Release will not overwrite manually edited Release notes.
