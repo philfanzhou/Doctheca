@@ -438,13 +438,22 @@ public sealed class DocumentOwnedStructureTests(PostgreSqlMigrationFixture fixtu
         using var db = fixture.CreateContext(_database);
         var timestamp = DateTimeOffset.UtcNow;
         var files = Enumerable.Range(0, 25).Select(i => new DocumentFileEntity
-            { FileName = $"Fixture-{i}", CreatedAt = timestamp, FilePath = i == 0 ? "legacy.pdf" : null }).ToArray();
+        { FileName = $"Fixture-{i}", CreatedAt = timestamp, FilePath = i == 0 ? "legacy.pdf" : null }).ToArray();
         db.DocumentFiles.AddRange(files);
         db.DocumentParses.AddRange(
-            new DocumentParseEntity { Id = Guid.Parse("00000000-0000-0000-0000-000000000001"),
-                DocumentFileId = files[0].Id, Status = "parsed" },
-            new DocumentParseEntity { Id = Guid.Parse("00000000-0000-0000-0000-000000000002"),
-                DocumentFileId = files[0].Id, Status = "failed", ErrorMessage = "fixture" });
+            new DocumentParseEntity
+            {
+                Id = Guid.Parse("00000000-0000-0000-0000-000000000001"),
+                DocumentFileId = files[0].Id,
+                Status = "parsed"
+            },
+            new DocumentParseEntity
+            {
+                Id = Guid.Parse("00000000-0000-0000-0000-000000000002"),
+                DocumentFileId = files[0].Id,
+                Status = "failed",
+                ErrorMessage = "fixture"
+            });
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();
         var repository = new DocumentFileRepository(db);
@@ -465,9 +474,21 @@ public sealed class DocumentOwnedStructureTests(PostgreSqlMigrationFixture fixtu
         using var db = fixture.CreateContext(_database);
         var node = await db.DocumentStructureNodes.AsNoTracking().SingleAsync(n => n.Id == seed.Node);
         var tree = await db.DocumentStructureNodes.AsNoTracking().Where(item => item.TreeId == node.TreeId)
-            .OrderBy(item => item.Id).Select(item => new { item.Id, item.ParseId, item.LevelId, item.ParentId, item.Name,
-                item.StartSequence, item.EndSequence, item.SortOrder, item.CreatedAt, item.UpdatedAt,
-                item.Level!.DefinitionId, LevelName = item.Level.Name }).ToListAsync();
+            .OrderBy(item => item.Id).Select(item => new
+            {
+                item.Id,
+                item.ParseId,
+                item.LevelId,
+                item.ParentId,
+                item.Name,
+                item.StartSequence,
+                item.EndSequence,
+                item.SortOrder,
+                item.CreatedAt,
+                item.UpdatedAt,
+                item.Level!.DefinitionId,
+                LevelName = item.Level.Name
+            }).ToListAsync();
         var blocks = await db.DocumentParseBlocks.AsNoTracking().Where(b => b.ParseId == node.ParseId &&
                 b.Sequence >= node.StartSequence && b.Sequence <= node.EndSequence).OrderBy(b => b.Sequence)
             .Select(b => new { b.Id, b.Sequence, b.ImageId }).ToListAsync();

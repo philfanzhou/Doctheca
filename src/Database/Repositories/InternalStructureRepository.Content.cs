@@ -72,8 +72,13 @@ public sealed partial class InternalStructureRepository
                                 blocks.Any(block => block.ImageId == image.Id)
                             select new
                             {
-                                Image = new DocumentParseImage { Id = image.Id, ParseId = image.ParseId,
-                                    ImagePath = image.ImagePath, ContentType = image.ContentType },
+                                Image = new DocumentParseImage
+                                {
+                                    Id = image.Id,
+                                    ParseId = image.ParseId,
+                                    ImagePath = image.ImagePath,
+                                    ContentType = image.ContentType
+                                },
                                 Parse = new DocumentParse { Id = parse.Id, StructaDocParseRunId = parse.StructaDocParseRunId }
                             }).SingleOrDefaultAsync(cancellationToken);
         if (result is null) return new(InternalContentStatus.NotFound);
