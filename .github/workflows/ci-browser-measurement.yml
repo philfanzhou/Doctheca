@@ -69,7 +69,9 @@ jobs:
           tags: doctheca:ci
           build-args: |
             NPM_REGISTRY=${{ env.NPM_REGISTRY }}
-          cache-from: type=gha,scope=doctheca-release
+          # Read the registry cache written by release publishing; Actions caches are scoped
+          # to one ref and cannot be restored across branches or tags.
+          cache-from: type=registry,ref=ghcr.io/philfanzhou/doctheca:buildcache
       - name: Container startup and failure exit
         run: python3 scripts/verify-container-startup.py doctheca:ci
       - name: Upload measurement
