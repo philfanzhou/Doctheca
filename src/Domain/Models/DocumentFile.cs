@@ -1,5 +1,8 @@
 namespace Doctheca.Domain.Models;
 
+public sealed record DocumentFileSummary(
+    DocumentFile File, string? ParseStatus, string? ErrorMessage, DateTimeOffset? ParsedAt);
+
 public class DocumentFile
 {
     public Guid Id { get; set; } = Guid.NewGuid();

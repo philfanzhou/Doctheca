@@ -31,6 +31,10 @@ public class DocumentFileService : IDocumentFileService
         return await _fileRepository.GetByIdAsync(id);
     }
 
+    public Task<(List<DocumentFileSummary> Items, int TotalCount)> GetSummaryPageAsync(
+        int page, int size, string? fileName, string? parseStatus, string? sourceState, CancellationToken ct) =>
+        _fileRepository.GetSummaryPageAsync(page, size, fileName, parseStatus, sourceState, ct);
+
     public async Task<(List<DocumentFile> Items, int TotalCount)> GetListAsync(int page, int size, string? fileName = null)
     {
         return await _fileRepository.GetListAsync(page, size, fileName);

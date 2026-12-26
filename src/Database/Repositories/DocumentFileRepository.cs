@@ -28,6 +28,48 @@ public class DocumentFileRepository : IDocumentFileRepository
         return entity != null ? MapToModel(entity) : null;
     }
 
+    public async Task<(List<DocumentFileSummary> Items, int TotalCount)> GetSummaryPageAsync(
+        int page, int size, string? fileName, string? parseStatus, string? sourceState, CancellationToken ct)
+    {
+        // Count and page must see the same latest parse while a worker publishes a result.
+        await using var transaction = _context.Database.CurrentTransaction == null && _context.Database.IsRelational()
+            ? await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead, ct) : null;
+        var files = _context.DocumentFiles.AsNoTracking();
+        if (!string.IsNullOrWhiteSpace(fileName))
+            files = files.Where(file => file.FileName.ToLower().Contains(fileName.ToLower()));
+        if (sourceState != null)
+        {
+            var withSource = sourceState == "with-source";
+            files = files.Where(file =>
+                (file.StructaDocDocumentId.HasValue || !string.IsNullOrWhiteSpace(file.FilePath)) == withSource);
+        }
+
+        // Match GetLatestByFileIdAsync. Never materialize markdown, layout or provider payloads.
+        var parses = _context.DocumentParses.AsNoTracking();
+        if (!string.IsNullOrEmpty(parseStatus))
+        {
+            files = parseStatus == "unparsed"
+                ? files.Where(file => !parses.Any(p => p.DocumentFileId == file.Id))
+                : files.Where(file => parses.Where(p => p.DocumentFileId == file.Id)
+                    .OrderByDescending(p => p.Id).Select(p => p.Status).FirstOrDefault() == parseStatus);
+        }
+
+        var total = await files.CountAsync(ct);
+        long offset = ((long)page - 1) * size;
+        if (offset >= total) return ([], total);
+        var window = files.OrderByDescending(file => file.CreatedAt).ThenByDescending(file => file.Id)
+            .Skip((int)offset).Take(size);
+        var rows = await (from file in window
+                          from parse in parses.Where(p => p.DocumentFileId == file.Id)
+                              .OrderByDescending(p => p.Id).Take(1).DefaultIfEmpty()
+                          orderby file.CreatedAt descending, file.Id descending
+                          select new { File = file, parse.Status, parse.ErrorMessage, parse.ParsedAt })
+            .ToListAsync(ct);
+        if (transaction != null) await transaction.CommitAsync(ct);
+        return (rows.Select(row => new DocumentFileSummary(MapToModel(row.File),
+            row.Status, row.ErrorMessage, row.ParsedAt)).ToList(), total);
+    }
+
     public async Task<(List<DocumentFile> Items, int TotalCount)> GetListAsync(int page, int size, string? fileName = null)
     {
         var query = _context.DocumentFiles.AsQueryable();

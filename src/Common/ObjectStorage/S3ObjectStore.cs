@@ -119,17 +119,8 @@ public class S3ObjectStore : IObjectStore
     {
         var memoryStream = new MemoryStream();
 
-        var getObjectArgs = new GetObjectArgs()
-            .WithBucket(_bucketName)
-            .WithObject(objectPath)
-            .WithCallbackStream(stream =>
-            {
-                stream.CopyTo(memoryStream);
-                memoryStream.Position = 0;
-            });
-
-        await _internalClient.GetObjectAsync(getObjectArgs);
-
+        await CopyToAsync(objectPath, memoryStream, CancellationToken.None);
+        memoryStream.Position = 0;
         return memoryStream;
     }
 

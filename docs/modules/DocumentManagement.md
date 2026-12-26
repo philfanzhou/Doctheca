@@ -26,7 +26,7 @@ Full lifecycle management of document files: upload (forwarded to StructaDoc), p
 
 ### GET /admin/document-files
 
-Pagination via `page`/`pageSize`; `fileName` fuzzy search; `parseStatus` filter (`unparsed` or `pending`/`parsing`/`parsed`/`failed`, filtered in memory by the latest parse); returns total/page/pageSize/totalPages.
+Pagination via `page`/`pageSize`; `fileName` fuzzy search; `parseStatus` filter (`unparsed` or `pending`/`parsing`/`parsed`/`failed`, filtered by the latest parse ID before database paging); returns total/page/pageSize/totalPages. The count and page share a repeatable-read snapshot. Ties in creation time use descending document ID.
 
 ### GET /admin/document-files/{id}
 
