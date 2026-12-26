@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.WebUtilities;
 using Minio;
 using Minio.DataModel.Args;
 
@@ -41,6 +42,21 @@ public interface IObjectStore
         throw new NotSupportedException("Reliable object listing is not supported by this provider.");
 }
 
+public static class ObjectStoreDownloads
+{
+    public static async Task<Stream> DownloadWithCancellationAsync(this IObjectStore storage,
+        string objectPath, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (storage is S3ObjectStore s3) return await s3.DownloadAsync(objectPath, cancellationToken);
+
+        var stream = await storage.DownloadAsync(objectPath);
+        if (!cancellationToken.IsCancellationRequested) return stream;
+        if (stream != null) await stream.DisposeAsync();
+        throw new OperationCanceledException(cancellationToken);
+    }
+}
+
 public class ObjectInfo
 {
     public string ObjectPath { get; set; } = string.Empty;
@@ -48,7 +64,7 @@ public class ObjectInfo
     public DateTimeOffset? LastModified { get; set; }
 }
 
-public class S3ObjectStore : IObjectStore
+public class S3ObjectStore : IObjectStore, IDisposable
 {
     private readonly IMinioClient _internalClient;
     private readonly Lazy<IMinioClient> _presignClient;
@@ -115,13 +131,40 @@ public class S3ObjectStore : IObjectStore
         return objectPath;
     }
 
-    public async Task<Stream> DownloadAsync(string objectPath)
+    public void Dispose()
     {
-        var memoryStream = new MemoryStream();
+        if (_audioPresignClient.IsValueCreated) _audioPresignClient.Value.Dispose();
+        if (_presignClient.IsValueCreated && !ReferenceEquals(_presignClient.Value, _internalClient))
+            _presignClient.Value.Dispose();
+        _internalClient.Dispose();
+    }
 
-        await CopyToAsync(objectPath, memoryStream, CancellationToken.None);
-        memoryStream.Position = 0;
-        return memoryStream;
+    public Task<Stream> DownloadAsync(string objectPath) => DownloadAsync(objectPath, CancellationToken.None);
+
+    public async Task<Stream> DownloadAsync(string objectPath, CancellationToken cancellationToken)
+    {
+        // Legacy range and parser consumers need a seekable stream after the SDK callback exits.
+        // Spill larger objects to the ASP.NET temporary directory instead of growing a byte array.
+        FileBufferingReadStream? buffered = null;
+        try
+        {
+            var args = new GetObjectArgs().WithBucket(_bucketName).WithObject(objectPath)
+                .WithCallbackStream(async (source, sdkCancellation) =>
+                {
+                    using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, sdkCancellation);
+                    buffered = new FileBufferingReadStream(source, 64 * 1024);
+                    await buffered.CopyToAsync(Stream.Null, linked.Token);
+                    buffered.Position = 0;
+                });
+            await _internalClient.GetObjectAsync(args, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            return buffered ?? throw new IOException("Object transfer did not complete.");
+        }
+        catch
+        {
+            if (buffered != null) await buffered.DisposeAsync();
+            throw;
+        }
     }
 
     public async Task CopyToAsync(string objectPath, Stream destination, CancellationToken cancellationToken)

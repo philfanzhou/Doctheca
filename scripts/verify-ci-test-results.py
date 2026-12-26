@@ -6,7 +6,7 @@ import sys
 import xml.etree.ElementTree as ET
 
 MANIFEST = Path(__file__).with_name("ci-test-shards.json")
-EXPECTED_TOTAL = 1310
+EXPECTED_TOTAL = 1311
 NAMESPACES = {"t": "http://microsoft.com/schemas/VisualStudio/TeamTest/2010"}
 
 

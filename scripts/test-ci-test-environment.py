@@ -100,7 +100,7 @@ class EnvironmentFailures(unittest.TestCase):
 
     def test_shard_manifest_covers_the_suite_once(self):
         manifest = json.loads(ci.SHARD_MANIFEST.read_text())
-        self.assertEqual(manifest["total"], 1310)
+        self.assertEqual(manifest["total"], 1311)
         seen = set()
         expected = 0
         for name, entry in manifest["shards"].items():
@@ -114,7 +114,7 @@ class EnvironmentFailures(unittest.TestCase):
             self.assertTrue(filter_expression.startswith("FullyQualifiedName~"))
             self.assertIn("|FullyQualifiedName~", filter_expression)
             expected += entry["expected"]
-        self.assertEqual(expected, 1310)
+        self.assertEqual(expected, 1311)
 
     def test_test_phase_passes_selection_to_container(self):
         manifest = json.loads(ci.SHARD_MANIFEST.read_text())

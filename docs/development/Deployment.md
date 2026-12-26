@@ -141,6 +141,15 @@ for the same behavior. Keep public-ingress restrictions in place. No data rollba
 - The public-network reverse proxy for `/oss/` is managed by User Web Nginx; its upstream address is not generated dynamically from Consul,
   so when migrating SeaweedFS you must also modify `conf/nginx.conf` in the User Web deployment directory and restart User Web.
 
+## Legacy S3 downloads
+
+The S3 client is shared for the lifetime of the host. Downloads that need a seekable stream
+for range requests or parser input keep up to 64 KiB in memory and spill larger payloads to
+the ASP.NET temporary directory. Provide a private, writable, disk-backed `ASPNETCORE_TEMP`
+(or the OS temporary directory) and budget for the full size of concurrent legacy reads.
+The files are removed when their streams close. Avoid memory-backed volumes when the objective
+is to reduce resident memory. Direct source downloads continue to stream to the response.
+
 ## Structure Audio Storage (issue #90)
 
 The persistence and object-lifecycle foundation (#107) reserves `audio/` in the existing S3 bucket.
