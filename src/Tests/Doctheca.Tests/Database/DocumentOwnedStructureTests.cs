@@ -116,7 +116,15 @@ public sealed class DocumentOwnedStructureTests(PostgreSqlMigrationFixture fixtu
         await context.GetService<IMigrator>().MigrateAsync(Current);
         if (mutation == "unbound") await context.DocumentStructureNodes.ExecuteUpdateAsync(set => set
             .SetProperty(node => node.ParseId, (Guid?)null).SetProperty(node => node.StartSequence, (int?)null).SetProperty(node => node.EndSequence, (int?)null));
-        if (mutation == "origin-deleted") await new DocumentParseRepository(context).DeleteAsync(seed.Parse);
+        if (mutation == "origin-deleted")
+        {
+            // This fixture deliberately targets the historical ownership schema.
+            // Reproduce that version's deletion before the durable outbox existed.
+            await context.DocumentStructureNodes.Where(node => node.ParseId == seed.Parse).ExecuteUpdateAsync(set => set
+                .SetProperty(node => node.ParseId, (Guid?)null).SetProperty(node => node.StartSequence, (int?)null)
+                .SetProperty(node => node.EndSequence, (int?)null));
+            await context.DocumentParses.Where(x => x.Id == seed.Parse).ExecuteDeleteAsync();
+        }
         if (mutation == "origin-null") await context.DocumentStructureAudio.ExecuteUpdateAsync(set => set.SetProperty(audio => audio.ParseId, (Guid?)null));
         if (mutation == "new-tree") await context.DocumentStructureTrees.ExecuteUpdateAsync(set => set.SetProperty(tree => tree.OriginParseId, (Guid?)null));
         if (mutation == "rebound")
@@ -555,6 +563,31 @@ public sealed class DocumentOwnedStructureTests(PostgreSqlMigrationFixture fixtu
         else row.Backup.Should().BeNull();
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Cleanup_downgrade_refuses_to_drop_any_recovery_data(bool sql)
+    {
+        await SeedAsync();
+        var row = new CleanupItem { Kind = "legacy", State = "removed", Backup = [1, 2, 3] };
+        using (var db = ScopedDatabase())
+        {
+            db.Cleanup.Add(row);
+            await db.SaveChangesAsync();
+            var error = await Record.ExceptionAsync(async () =>
+            {
+                if (sql) await MigrationGoldenStates.ExecuteRawAsync(db, await File.ReadAllTextAsync(
+                    StructureMigrationTests.RollbackScriptPath(MigrationExecutor.CleanupMigrationId)));
+                else await db.GetService<IMigrator>().MigrateAsync(MigrationExecutor.AddParseReviewsMigrationId);
+            });
+            error.Should().NotBeNull();
+            error!.ToString().Should().Contain("Archive and resolve cleanup receipts");
+        }
+        using var reloaded = ScopedDatabase();
+        (await reloaded.Cleanup.SingleAsync(x => x.Id == row.Id)).Backup.Should().Equal(row.Backup!);
+        (await MigrationGoldenStates.ReadAppliedHistoryAsync(reloaded)).Should().EndWith(MigrationExecutor.CleanupMigrationId);
+    }
+
     private DocthecaDbContext ScopedDatabase() => new(new DbContextOptionsBuilder<DocthecaDbContext>()
         .UseNpgsql(fixture.GetConnectionString(_database)).Options, new CleanupNamespace("fixture"));
 
@@ -605,6 +638,8 @@ public sealed class DocumentOwnedStructureTests(PostgreSqlMigrationFixture fixtu
         (await db.Cleanup.CountAsync(x => x.Kind == "document" && x.TargetId == source)).Should().Be(1);
         (await db.Cleanup.CountAsync(x => x.Kind == "audio" && x.ObjectKey == audioPath)).Should().Be(1);
         (await db.Cleanup.CountAsync(x => x.Kind == "file-index" && x.TargetId == seed.File)).Should().Be(1);
+        var mismatched = await db.Cleanup.SingleAsync(x => x.Kind == "audio");
+        (await CleanupWorker.ProcessAsync(db, provider, mismatched, default)).Should().Be("review");
         client.VerifyNoOtherCalls();
     }
 

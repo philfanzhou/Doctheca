@@ -61,6 +61,8 @@ public sealed class ServiceMantleSecurityHeadersTests : ServiceMantleIntegration
         "GET /admin/auth/oidc/session",
         "POST /admin/auth/oidc/logout",
         "GET /admin/auth/oidc/logout/return",
+        "GET /admin/document-files/cleanup",
+        "POST /admin/document-files/cleanup/{id:guid}/retry",
         "POST /admin/document-files/upload",
         "POST /admin/document-files",
         "POST /admin/document-files/{id:guid}/source",

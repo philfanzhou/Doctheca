@@ -19,7 +19,7 @@ public sealed class CleanupWorker(IServiceScopeFactory scopes, IConfiguration co
     public static CleanupNamespace Namespace(IConfiguration c) => new(Convert.ToHexStringLower(
         SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new[]
         {
-            c["StructaDoc:BaseUrl"], c["Oss:InternalEndpoint"], c["Oss:InternalSecure"], c["Oss:BucketName"],
+            c["Database:Name"], c["Cleanup:Namespace"], c["StructaDoc:BaseUrl"], c["Oss:InternalEndpoint"], c["Oss:InternalSecure"], c["Oss:BucketName"],
             c["OpenSearch:Url"], c["OpenSearch:IndexName"], Environment.GetEnvironmentVariable("USE_LOCAL_OSS"),
             Environment.GetEnvironmentVariable("OSS_LOCAL_PATH")
         }))));
@@ -149,7 +149,14 @@ public sealed class CleanupWorker(IServiceScopeFactory scopes, IConfiguration co
             case "audio":
                 if (item.ObjectKey == null || !item.ObjectKey.StartsWith("audio/", StringComparison.Ordinal))
                     return "review";
-                if (await db.DocumentStructureAudio.AnyAsync(x => x.ObjectKey == item.ObjectKey, ct)) return "protected";
+                if (await db.DocumentStructureAudio.AnyAsync(x => x.ObjectKey == item.ObjectKey || x.Id == target, ct)
+                    || await db.DocumentFiles.AnyAsync(x => x.Id == item.OwnerId || x.FilePath == item.ObjectKey, ct)
+                    || await db.DocumentParses.AnyAsync(x => x.ZipPath == item.ObjectKey, ct)
+                    || await db.DocumentParseImages.AnyAsync(x => x.ImagePath == item.ObjectKey, ct)) return "protected";
+                Guid? origin = Guid.TryParseExact(item.Fingerprint, "N", out var parse) ? parse : null;
+                if (item.MediaType == null || item.OwnerId == Guid.Empty || target == Guid.Empty ||
+                    !StructureAudioStore.MatchesIdentity(item.OwnerId, origin, target, item.ObjectKey, item.MediaType))
+                    return "review";
                 if (await services.GetRequiredService<StructureAudioService>()
                     .DeleteUnreferencedObjectsAsync([item.ObjectKey]) != 0) throw new IOException("Audio cleanup deferred.");
                 return "completed";

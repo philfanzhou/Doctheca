@@ -7,7 +7,7 @@ namespace Doctheca.Database.Repositories;
 internal static class DeletionInventory
 {
     internal static async Task CaptureAsync(DocthecaDbContext db, DocumentFileEntity file,
-        Guid? parseId, IReadOnlyList<string>? audio = null)
+        Guid? parseId, IReadOnlyList<DocumentStructureAudioEntity>? audio = null)
     {
         var parses = await db.DocumentParses.AsNoTracking()
             .Where(p => p.DocumentFileId == file.Id && (!parseId.HasValue || p.Id == parseId))
@@ -23,7 +23,13 @@ internal static class DeletionInventory
             Add("file-index", file.Id);
             if (file.StructaDocDocumentId is Guid remote) Add("document", remote);
             if (!string.IsNullOrWhiteSpace(file.FilePath)) paths.Add(file.FilePath);
-            foreach (var key in (audio ?? []).Distinct(StringComparer.Ordinal)) Add("audio", file.Id, key);
+            foreach (var track in audio ?? [])
+                db.Cleanup.Add(new CleanupItem
+                {
+                    Kind = "audio", OwnerId = file.Id, TargetId = track.Id, Due = DateTimeOffset.UtcNow.AddMinutes(2),
+                    Scope = db.CleanupScope, ObjectKey = track.ObjectKey, MediaType = track.ContentType,
+                    Fingerprint = track.ParseId?.ToString("N")
+                });
         }
         else Add("parse-index", parseId.Value);
 

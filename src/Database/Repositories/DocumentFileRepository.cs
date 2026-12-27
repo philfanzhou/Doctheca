@@ -113,9 +113,10 @@ public class DocumentFileRepository : IDocumentFileRepository
         await using var transaction = await _context.Database.BeginTransactionAsync();
         var file = await StructureOwnership.LockDocumentAsync(_context, id);
         if (file is null) return null;
-        var keys = await _context.DocumentStructureAudio.Where(audio => audio.DocumentFileId == id)
-            .Select(audio => audio.ObjectKey).ToListAsync();
-        await DeletionInventory.CaptureAsync(_context, file, null, keys);
+        var tracks = await _context.DocumentStructureAudio.AsNoTracking().Where(audio => audio.DocumentFileId == id)
+            .ToListAsync();
+        var keys = tracks.Select(audio => audio.ObjectKey).ToList();
+        await DeletionInventory.CaptureAsync(_context, file, null, tracks);
         file.CurrentStructureTreeId = null;
         await _context.SaveChangesAsync();
         // Clear optional parse references before the document's parses and trees cascade.

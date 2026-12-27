@@ -206,6 +206,10 @@ public abstract class ServiceMantleIntegrationTestBase
             {
                 // External client doubles: nothing in the integration suite talks to a real
                 // OpenSearch, StructaDoc, S3, or Identity endpoint.
+                // The fixture shares PostgreSQL across tests, but each host has
+                // different upstream doubles. Never replay a previous host's deletes.
+                services.RemoveAll<Doctheca.Database.CleanupNamespace>();
+                services.AddSingleton(new Doctheca.Database.CleanupNamespace(Guid.NewGuid().ToString("N")));
                 services.RemoveAll<ISearchIndexService>();
                 services.AddSingleton(Mock.Of<ISearchIndexService>());
                 services.RemoveAll<IStructaDocClient>();
