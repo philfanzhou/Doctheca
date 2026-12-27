@@ -2,6 +2,11 @@
 set -e
 
 # Validate the optional per-replica budget before touching a running container.
+if [[ -v Oss__DownloadConcurrency && ! "${Oss__DownloadConcurrency}" =~ ^[1-9][0-9]{0,3}$ ]]; then
+  echo "Oss__DownloadConcurrency must be an integer from 1 to 9999." >&2
+  exit 2
+fi
+
 pool_args=()
 if [[ -n ${Database__Pool__MaximumSize+x} ]]; then
   if [[ ! $Database__Pool__MaximumSize =~ ^[1-9][0-9]{0,8}$ ]]; then
@@ -84,6 +89,7 @@ docker run -d \
   -e CONSUL_HTTP_ADDR="${CONSUL_HTTP_ADDR}" \
   -e CONSUL_TOKEN="${CONSUL_TOKEN}" \
   -e Endpoints__Http="${HTTP_PORT}" \
+  -e Oss__DownloadConcurrency \
   "${pool_args[@]}" \
   -e Database__Name="${DB_NAME}" \
   ${DATABASE_ALLOW_CREATE:+-e Database__AllowCreate="${DATABASE_ALLOW_CREATE}"} \
