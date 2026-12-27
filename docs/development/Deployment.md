@@ -589,3 +589,15 @@ and `Database__Pool__PruningIntervalSeconds`. Use positive decimal integers up
 to nine digits. Configure them together, for example 60 and 5. The idle lifetime
 must cover the pruning interval. Verify session counts and connection checkout
 latency after a burst. Restore the previous settings to roll back.
+
+## Resource cleanup
+
+Deploy StructaDoc with caller-bound receipts before this service. Use a dedicated API client, database, bucket namespace and OpenSearch index for each environment. Preserve the identity across restarts. Stop workers and isolate network access when restoring database copies. Never point a clone at the original storage or search endpoint.
+
+A successful administrative delete acknowledges local removal and returns `cleanupPending`. The same transaction records file or parse index, remote identity, legacy keys and applicable audio. A single elected worker checks up to 32 tasks every five seconds, backing off on failure. A remote 202 requires polling, and a missing response without a receipt requires review. Shared references and all document-owned structure/audio survive parse-only deletion. A missing original is never a reason to delete a document. Explicit deletions continue regardless of inventory mode.
+
+Set `Cleanup__Mode` to Off, Audit (default) or Automatic. Audit inventories after two minutes and then daily. Automatic additionally resolves unattached upload/submission reservations after 24 hours, requeues known late index writes and retires eligible legacy objects. Only exact keys captured at deletion in documents/mineru/, documents/mineru-upload/ and documents/doclibrary-files/ qualify. Local filesystem inventory is unsupported. Audio inventory and unknown historical objects are report-only. Explicit audio cleanup holds the existing key lease through the final reference check. Do not enable Automatic without testing failed If-Match deletes against a dedicated immutable namespace.
+
+S3 listing must finish within 100,000 entries. An unchanged version must survive seven days of observation. A restored reference, changed version or missing proof prevents retirement. Per pass limits are 32 objects, 32 MiB each, 64 MiB total. Recovery bytes are committed in PostgreSQL before a conditional DELETE. For recovery stop the worker and writers, verify SHA-256, restore to an unused key with the recorded media type, reconcile metadata from a consistent backup and verify download before resuming in Audit. The journal cannot replace normal backups of explicit user deletions.
+
+The administrator overview reads `GET /admin/document-files/cleanup` for counts and up to 100 redacted attention records. `POST /admin/document-files/cleanup/{id}/retry` brings a retry or pending confirmation forward. Neither endpoint can force removal. Investigate repeated failures, namespace mismatches and review rows before enabling automation. Never delete unknown objects by age.

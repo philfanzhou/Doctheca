@@ -301,6 +301,58 @@ public class StructaDocClientTests
         return new StructaDocClient(httpClient, options, NullLogger<StructaDocClient>.Instance);
     }
 
+    [Fact]
+    public async Task Accepted_delete_requires_the_same_completion_receipt_after_restart()
+    {
+        var job = Guid.NewGuid();
+        var item = new Doctheca.Database.Entities.CleanupItem { Kind = "upload", TargetId = Guid.NewGuid() };
+        var calls = 0;
+        var client = CreateClient(request =>
+        {
+            calls++;
+            if (calls == 1) return new HttpResponseMessage(HttpStatusCode.NotFound);
+            if (calls == 2)
+            {
+                request.Method.Should().Be(HttpMethod.Delete);
+                request.Headers.GetValues("X-Require-Exclusive").Should().Equal("unattached");
+                return JsonResponse(JsonSerializer.Serialize(new { cleanupJobId = job, status = "deletion-pending" }),
+                    HttpStatusCode.Accepted);
+            }
+            request.Method.Should().Be(HttpMethod.Get);
+            return JsonResponse(JsonSerializer.Serialize(new { cleanupJobId = job, status = "completed" }));
+        });
+        (await client.RetireAsync(item, default)).Should().Be("retiring");
+        item.RemoteJob.Should().Be(job);
+        (await client.RetireAsync(item, default)).Should().Be("removed");
+        calls.Should().Be(3);
+    }
+
+    [Fact]
+    public async Task Not_found_without_a_receipt_is_ambiguous()
+    {
+        var client = CreateClient(_ => new HttpResponseMessage(HttpStatusCode.NotFound));
+        var item = new Doctheca.Database.Entities.CleanupItem { Kind = "document", TargetId = Guid.NewGuid() };
+        (await client.RetireAsync(item, default)).Should().Be("review");
+        item.RemoteJob.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Cancellation_waits_for_terminal_state_without_deleting_a_run()
+    {
+        var calls = 0;
+        var client = CreateClient(request =>
+        {
+            calls++;
+            request.Method.Should().NotBe(HttpMethod.Delete);
+            return calls == 2 ? new HttpResponseMessage(HttpStatusCode.Accepted)
+                : JsonResponse(ParseRunJson(calls == 1 ? "running" : "cancelled"));
+        });
+        var item = new Doctheca.Database.Entities.CleanupItem { Kind = "cancel", TargetId = Guid.NewGuid() };
+        (await client.RetireAsync(item, default)).Should().Be("retiring");
+        (await client.RetireAsync(item, default)).Should().Be("completed");
+        calls.Should().Be(3);
+    }
+
     private static string ParseRunJson(string status) => $$"""
         {
           "id": "4f2504e0-4f89-11d3-9a0c-0305e82c3302",

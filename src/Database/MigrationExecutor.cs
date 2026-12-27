@@ -71,12 +71,13 @@ public sealed class MigrationExecutor : IDatabaseMigrationExecutor
     internal const string AddRequiredStructureLevelsMigrationId = "20261024021500_AddRequiredStructureLevels";
     internal const string AddDocumentOwnedStructureMigrationId = "20261024053658_AddDocumentOwnedStructure";
     internal const string AddParseReviewsMigrationId = "20261204053306_AddParseReviews";
+    internal const string CleanupMigrationId = "20261227152628_DurableDocumentCleanup";
     internal const string HistoryTableName = "__EFMigrationsHistory";
     internal const string IncompatibleErrorCode = "DOCTHECA_DB_SCHEMA_INCOMPATIBLE";
 
     /// <summary>The ordered migration contract this executor supports.</summary>
     internal static readonly IReadOnlyList<string> KnownMigrationIds =
-        [InitialCreateMigrationId, AddDocumentStructureMigrationId, AddStructureAudioMigrationId, AddDocumentParsePagesMigrationId, AddBlockFootnotesMigrationId, ClassifyLevelLessTitlesMigrationId, AddRequiredStructureLevelsMigrationId, AddDocumentOwnedStructureMigrationId, AddParseReviewsMigrationId];
+        [InitialCreateMigrationId, AddDocumentStructureMigrationId, AddStructureAudioMigrationId, AddDocumentParsePagesMigrationId, AddBlockFootnotesMigrationId, ClassifyLevelLessTitlesMigrationId, AddRequiredStructureLevelsMigrationId, AddDocumentOwnedStructureMigrationId, AddParseReviewsMigrationId, CleanupMigrationId];
 
     /// <summary>The four business tables of the baseline.</summary>
     internal static readonly IReadOnlyList<string> KnownTableNames =
@@ -99,7 +100,9 @@ public sealed class MigrationExecutor : IDatabaseMigrationExecutor
     /// <summary>Every business table of the current model, in migration order.</summary>
     internal static readonly IReadOnlyList<string> PreOwnershipTableNames = [.. PageVersionTableNames];
     internal static readonly IReadOnlyList<string> OwnershipTableNames = [.. PreOwnershipTableNames, "document_structure_trees"];
-    internal static readonly IReadOnlyList<string> AllTableNames = [.. OwnershipTableNames, "document_parse_reviews", "document_parse_review_images"];
+    internal static readonly IReadOnlyList<string> ReviewTableNames = [.. OwnershipTableNames, "document_parse_reviews", "document_parse_review_images"];
+
+    internal static readonly IReadOnlyList<string> AllTableNames = [.. ReviewTableNames, "document_cleanup"];
 
     /// <summary>The business tables each known migration leaves in place, by migration id.</summary>
     private static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> TablesAfterMigration =
@@ -113,7 +116,8 @@ public sealed class MigrationExecutor : IDatabaseMigrationExecutor
             [ClassifyLevelLessTitlesMigrationId] = PreOwnershipTableNames,
             [AddRequiredStructureLevelsMigrationId] = PreOwnershipTableNames,
             [AddDocumentOwnedStructureMigrationId] = OwnershipTableNames,
-            [AddParseReviewsMigrationId] = AllTableNames,
+            [AddParseReviewsMigrationId] = ReviewTableNames,
+            [CleanupMigrationId] = AllTableNames,
         };
 
     private const string SchemaName = "public";

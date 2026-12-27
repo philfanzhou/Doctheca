@@ -33,6 +33,8 @@ public static partial class DocumentFiles
             .RequireAuthorization(AuthorizationPolicies.Admin)
             .RequireServiceMantleSecurityResponseHeaders();
 
+        group.MapGet("/cleanup", CleanupSummary);
+        group.MapPost("/cleanup/{id:guid}/retry", RetryCleanup);
         group.MapPost("/", Create);
         group.MapPost("/{id:guid}/source", Attach).WithMetadata(new RequestSizeLimitAttribute(MaxFileSize));
         group.MapGet("/{id:guid}/structure", GetTree);
