@@ -64,69 +64,13 @@ public static class DocumentParses
         return DocumentListPaging.Page(data, totalCount, page, pageSize);
     }
 
-    private static async Task<IResult> DeleteDocumentParse(
-        Guid parseId,
-        IDocumentParseService parseService,
-        IObjectStore objectStore,
-        ISearchIndexService searchIndexService,
-        IStructaDocClient structaDocClient,
-        [FromServices] ILoggerFactory loggerFactory)
+    private static async Task<IResult> DeleteDocumentParse(Guid parseId, IDocumentParseService parseService)
     {
-        var logger = loggerFactory.CreateLogger(nameof(DocumentParses));
-
-        var parse = await parseService.GetByIdAsync(parseId);
-        if (parse == null)
-            return StructureHttpResults.ParseNotFound();
-
-        if (parse.StructaDocParseRunId is Guid runId)
-        {
-            // StructaDoc-backed parse: remote results are owned by StructaDoc (ADR-0009).
-            // Best-effort cancel (in case the run is still active) then delete; local rows
-            // and the search index are removed regardless of the remote outcome.
-            try
-            {
-                await structaDocClient.CancelParseRunAsync(runId);
-                await structaDocClient.DeleteParseRunAsync(runId);
-            }
-            catch (Exception ex)
-            {
-                logger.LogWarning(ex, "Failed to delete StructaDoc parse run {ParseRunId}", runId);
-            }
-        }
-        else
-        {
-            // Legacy parse: delete associated images from OSS (best-effort)
-            var images = await parseService.GetImagesByParseIdAsync(parseId);
-            foreach (var img in images)
-            {
-                try
-                {
-                    await objectStore.DeleteAsync(img.ImagePath);
-                }
-                catch (Exception ex)
-                {
-                    logger.LogWarning(ex, "Failed to delete image from OSS: {ImagePath}", img.ImagePath);
-                }
-            }
-        }
-
-        // Content bindings are cleared atomically; document-owned chapters and audio survive.
-        await parseService.DeleteParseAsync(parseId);
-
-        // Delete OpenSearch index for this parse (best-effort, does not block deletion)
-        try
-        {
-            await searchIndexService.DeleteParseIndexAsync(parseId);
-        }
-        catch (Exception ex)
-        {
-            logger.LogWarning(ex, "Failed to delete OpenSearch index for parse {ParseId}", parseId);
-        }
-
+        if (!await parseService.DeleteParseAsync(parseId)) return StructureHttpResults.ParseNotFound();
         return Results.Ok(new
         {
             success = true,
-            data = new { id = parseId.ToString(), deleted = true }
+            data = new { id = parseId.ToString(), deleted = true, cleanupPending = true }
         });
     }
 

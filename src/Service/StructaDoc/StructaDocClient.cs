@@ -12,7 +12,7 @@ namespace Doctheca.Service.StructaDoc;
 /// Authentication uses the StructaDoc API-key scheme: Authorization: ApiKey &lt;credential&gt;.
 /// Errors are RFC 7807 problem+json except 401/403, which carry an empty body.
 /// </summary>
-public sealed class StructaDocClient : IStructaDocClient
+public sealed partial class StructaDocClient : IStructaDocClient
 {
     private const int BlocksPageLimit = 1000;
     private const int MaxBlockPages = 1000;
@@ -25,8 +25,10 @@ public sealed class StructaDocClient : IStructaDocClient
     public StructaDocClient(
         HttpClient httpClient,
         IOptions<StructaDocOptions> options,
-        ILogger<StructaDocClient> logger)
+        ILogger<StructaDocClient> logger,
+        Microsoft.Extensions.DependencyInjection.IServiceScopeFactory? scopes = null)
     {
+        _scopes = scopes;
         _httpClient = httpClient;
         _logger = logger;
 
@@ -54,16 +56,19 @@ public sealed class StructaDocClient : IStructaDocClient
         fileContent.Headers.ContentType = MediaTypeHeaderValue.Parse(contentType);
         form.Add(fileContent, "file", fileName);
 
-        using var response = await SendAsync(
-            new HttpRequestMessage(HttpMethod.Post, "api/v1/documents") { Content = form },
-            "upload-document", ct);
+        var intent = await ReserveAsync("upload", Guid.NewGuid(), ct);
+        using var request = new HttpRequestMessage(HttpMethod.Post, "api/v1/documents") { Content = form };
+        if (intent != null) request.Headers.Add("Idempotency-Key", intent.Id.ToString("N"));
+        using var response = await SendAsync(request, "upload-document", ct);
 
         if (response.StatusCode != HttpStatusCode.Created)
         {
             throw await BuildErrorAsync(response, "upload-document", ct);
         }
 
-        return await ReadJsonAsync<DocumentResponse>(response, "upload-document", ct);
+        var document = await ReadJsonAsync<DocumentResponse>(response, "upload-document", ct);
+        await ReceivedAsync(intent, document.Id, ct);
+        return document;
     }
 
     public async Task<ParseRunResponse> CreateParseRunAsync(
@@ -80,6 +85,8 @@ public sealed class StructaDocClient : IStructaDocClient
         };
         request.Headers.TryAddWithoutValidation("Idempotency-Key", idempotencyKey);
 
+        var intent = Guid.TryParse(idempotencyKey, out var parse)
+            ? await ReserveAsync("submission", parse, ct, documentId) : null;
         using var response = await SendAsync(request, "create-parse-run", ct);
 
         if (response.StatusCode is not (HttpStatusCode.Created or HttpStatusCode.OK))
@@ -94,7 +101,9 @@ public sealed class StructaDocClient : IStructaDocClient
                 "StructaDoc replayed idempotent parse run creation for document {DocumentId}", documentId);
         }
 
-        return await ReadJsonAsync<ParseRunResponse>(response, "create-parse-run", ct);
+        var run = await ReadJsonAsync<ParseRunResponse>(response, "create-parse-run", ct);
+        await ReceivedAsync(intent, run.Id, ct);
+        return run;
     }
 
     public async Task<ParseRunResponse?> GetParseRunAsync(Guid parseRunId, CancellationToken ct = default)

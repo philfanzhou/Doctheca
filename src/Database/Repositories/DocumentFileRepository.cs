@@ -17,8 +17,12 @@ public class DocumentFileRepository : IDocumentFileRepository
     public async Task AddAsync(DocumentFile model)
     {
         var entity = MapToEntity(model);
+        await using var transaction = entity.StructaDocDocumentId != null && _context.Database.IsNpgsql()
+            ? await _context.Database.BeginTransactionAsync() : null;
+        if (entity.StructaDocDocumentId is Guid remote) await DeletionInventory.FenceAsync(_context, remote);
         _context.DocumentFiles.Add(entity);
         await _context.SaveChangesAsync();
+        if (transaction != null) await transaction.CommitAsync();
         model.Id = entity.Id;
     }
 
@@ -94,6 +98,8 @@ public class DocumentFileRepository : IDocumentFileRepository
         var entity = await StructureOwnership.LockDocumentAsync(_context, id);
         if (entity == null) return false;
 
+        if (entity.StructaDocDocumentId != null) return entity.StructaDocDocumentId == structaDocDocumentId;
+        await DeletionInventory.FenceAsync(_context, structaDocDocumentId);
         entity.StructaDocDocumentId = structaDocDocumentId;
         entity.UpdatedAt = DateTimeOffset.UtcNow;
 
@@ -107,8 +113,10 @@ public class DocumentFileRepository : IDocumentFileRepository
         await using var transaction = await _context.Database.BeginTransactionAsync();
         var file = await StructureOwnership.LockDocumentAsync(_context, id);
         if (file is null) return null;
-        var keys = await _context.DocumentStructureAudio.Where(audio => audio.DocumentFileId == id)
-            .Select(audio => audio.ObjectKey).ToListAsync();
+        var tracks = await _context.DocumentStructureAudio.AsNoTracking().Where(audio => audio.DocumentFileId == id)
+            .ToListAsync();
+        var keys = tracks.Select(audio => audio.ObjectKey).ToList();
+        await DeletionInventory.CaptureAsync(_context, file, null, tracks);
         file.CurrentStructureTreeId = null;
         await _context.SaveChangesAsync();
         // Clear optional parse references before the document's parses and trees cascade.

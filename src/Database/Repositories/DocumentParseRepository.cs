@@ -24,6 +24,7 @@ public class DocumentParseRepository : IDocumentParseRepository
             throw new DocumentSourceRequiredException();
         model.ExpectedBindingGeneration = file.StructureBindingGeneration;
         var entity = MapToEntity(model);
+        await DeletionInventory.FenceRunAsync(_context, entity.StructaDocParseRunId);
         _context.DocumentParses.Add(entity);
         await _context.SaveChangesAsync();
         model.Id = entity.Id;
@@ -61,6 +62,8 @@ public class DocumentParseRepository : IDocumentParseRepository
         entity.Status = model.Status;
         entity.ModelVersion = model.ModelVersion;
         entity.ExternalTaskId = model.ExternalTaskId;
+        if (entity.StructaDocParseRunId != model.StructaDocParseRunId)
+            await DeletionInventory.FenceRunAsync(_context, model.StructaDocParseRunId);
         entity.StructaDocParseRunId = model.StructaDocParseRunId;
         entity.MarkdownContent = model.MarkdownContent;
         entity.ContentList = model.ContentList;
@@ -121,6 +124,7 @@ public class DocumentParseRepository : IDocumentParseRepository
         await using var transaction = await _context.Database.BeginTransactionAsync();
         var file = await StructureOwnership.LockParseOwnerAsync(_context, id);
         if (file is null) return;
+        await DeletionInventory.CaptureAsync(_context, file, id);
         var changesCurrentBinding = await _context.DocumentStructureNodes
             .AnyAsync(node => node.ParseId == id && node.TreeId == file.CurrentStructureTreeId);
         await _context.DocumentStructureNodes.Where(node => node.ParseId == id).ExecuteUpdateAsync(setters => setters
@@ -150,6 +154,7 @@ public class DocumentParseRepository : IDocumentParseRepository
             await _context.Entry(parse).ReloadAsync(ct);
             if (parse.Status == DocumentParseStatus.Parsed) return parse.MarkdownContent ?? string.Empty;
             if (parse.Status == DocumentParseStatus.Failed) throw new InvalidOperationException("A failed parse cannot complete.");
+            await DeletionInventory.FenceRunAsync(_context, runId, ct);
             await _context.DocumentParsePages.Where(page => page.ParseId == parseId).ExecuteDeleteAsync(ct);
             await _context.DocumentParseBlocks.Where(block => block.ParseId == parseId).ExecuteDeleteAsync(ct);
             await _context.DocumentParseImages.Where(image => image.ParseId == parseId).ExecuteDeleteAsync(ct);

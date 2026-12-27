@@ -122,6 +122,8 @@ public static partial class DocumentFiles
         }
         async Task CleanupAsync(Guid source)
         {
+            // Real uploads reserve a durable compensation record before sending bytes.
+            if (upstream is StructaDocClient) return;
             try
             {
                 using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));

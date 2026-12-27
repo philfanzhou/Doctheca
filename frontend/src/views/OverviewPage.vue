@@ -7,6 +7,7 @@ import { formatTime } from '../utils/format'
 import ParseStatusBadge from '../components/ParseStatusBadge.vue'
 import { useToast } from '../composables/useToast'
 import { useCountUp } from '../composables/useCountUp'
+import CleanupPanel from '../components/CleanupPanel.vue'
 import ChartLine from '../components/ChartLine.vue'
 import ChartDonut from '../components/ChartDonut.vue'
 import { iconHtml } from '../utils/icons'
@@ -113,6 +114,7 @@ onMounted(load)
         </button>
       </div>
     </div>
+    <CleanupPanel />
 
     <div class="stat-grid">
       <div class="card hoverable stat-card">

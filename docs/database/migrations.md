@@ -9,6 +9,12 @@ the former local string. This service always selects multi-instance coordination
 change does not affect its migrations. No schema, migration, configuration key or deployment change
 is required; application rollback also restores the preceding package version.
 
+## 20261227152628_DurableDocumentCleanup
+
+Apply after AddParseReviews. Adds [document_cleanup](tables/document_cleanup.md) and indexes without rewriting any existing document, parse, image, structure or audio. Old records are not deletion authorizations. Snapshot PostgreSQL and object storage together. Upgrade StructaDoc first and preserve the same dedicated caller identity.
+
+Use the [rollback script](rollback/20261227152628_DurableDocumentCleanup.down.sql) only with writers and workers stopped. Both EF and SQL downgrade refuse a populated queue, including backups. Restore a consistent snapshot or reconcile and securely archive records before a planned downgrade. Do not truncate a pending queue.
+
 ## Migration Strategy
 
 The database is managed with **EF Core migrations**. The single baseline migration

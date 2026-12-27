@@ -26,6 +26,8 @@ public sealed class ParseReviewMigrationTests(PostgreSqlMigrationFixture fixture
             db.Add(new ParseReviewImageEntity { ParseId = original.ParseId, Id = Guid.NewGuid(), ContentType = "image/png", Content = [1] });
             await db.SaveChangesAsync();
             await MigrationGoldenStates.ExecuteRawAsync(db, await File.ReadAllTextAsync(
+                StructureMigrationTests.RollbackScriptPath(MigrationExecutor.CleanupMigrationId)));
+            await MigrationGoldenStates.ExecuteRawAsync(db, await File.ReadAllTextAsync(
                 StructureMigrationTests.RollbackScriptPath(MigrationExecutor.AddParseReviewsMigrationId)));
             (await db.DocumentParseBlocks.AsNoTracking().SingleAsync()).Should().BeEquivalentTo(original);
             (await MigrationGoldenStates.ReadAppliedHistoryAsync(db)).Should().EndWith(MigrationExecutor.AddDocumentOwnedStructureMigrationId);

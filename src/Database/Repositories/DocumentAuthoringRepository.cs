@@ -71,6 +71,7 @@ public sealed class DocumentAuthoringRepository(DocthecaDbContext context) : IDo
         if (file is null) return Missing<DocumentFile>();
         if (file.StructaDocDocumentId is not null || !string.IsNullOrWhiteSpace(file.FilePath))
             return StructureResult<DocumentFile>.Conflict("DOCTHECA_DOCUMENT_SOURCE_EXISTS", "The document already has a source");
+        await DeletionInventory.FenceAsync(context, sourceId, ct);
         file.StructaDocDocumentId = sourceId;
         file.ContentType = mediaType;
         file.UpdatedAt = DateTimeOffset.UtcNow;

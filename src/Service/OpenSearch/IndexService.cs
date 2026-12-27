@@ -146,33 +146,54 @@ public sealed class IndexService : ISearchIndexService
     {
         var response = await DeleteByTermAsync(new { parse_id = parseId.ToString() });
 
-        if (response.Success && response.HttpStatusCode == 200)
-        {
-            _logger.LogInformation("Parse {ParseId} search index deleted", parseId);
-        }
-        else
-        {
-            _logger.LogWarning("Failed to delete parse {ParseId} search index, status code: {StatusCode}", parseId, response.HttpStatusCode);
-        }
+        RequireComplete(response);
     }
 
     public async Task DeleteDocumentFileIndexAsync(Guid documentFileId)
     {
         var response = await DeleteByTermAsync(new { document_file_id = documentFileId.ToString() });
 
-        if (response.Success && response.HttpStatusCode == 200)
-        {
-            _logger.LogInformation("Document file {FileId} search index deleted", documentFileId);
-        }
-        else
-        {
-            _logger.LogWarning("Failed to delete document file {FileId} search index, status code: {StatusCode}", documentFileId, response.HttpStatusCode);
-        }
+        RequireComplete(response);
     }
 
-    private Task<BytesResponse> DeleteByTermAsync(object term) =>
-        _client.DeleteByQueryAsync<BytesResponse>(_options.IndexName,
-            JsonSerializer.Serialize(new { query = new { term } }));
+    private static void RequireComplete(BytesResponse response)
+    {
+        if (!response.Success || response.HttpStatusCode != 200 || response.Body == null)
+            throw new IOException("Search deletion unavailable.");
+        using var json = JsonDocument.Parse(response.Body);
+        var result = json.RootElement;
+        if (result.GetProperty("timed_out").GetBoolean()
+            || result.GetProperty("version_conflicts").GetInt64() != 0
+            || result.GetProperty("failures").GetArrayLength() != 0)
+            throw new IOException("Search deletion incomplete.");
+    }
+
+    private async Task<BytesResponse> DeleteByTermAsync(object term)
+    {
+        var refreshed = await _client.Indices.RefreshAsync<BytesResponse>(_options.IndexName);
+        if (!refreshed.Success) throw new IOException("Search refresh unavailable.");
+        return await _client.DeleteByQueryAsync<BytesResponse>(_options.IndexName,
+            JsonSerializer.Serialize(new { query = new { term } }), new DeleteByQueryRequestParameters { Refresh = Refresh.True });
+    }
+
+    internal async Task<HashSet<Guid>> FindRemainingAsync(bool files, Guid[] ids, CancellationToken ct)
+    {
+        var field = files ? "document_file_id" : "parse_id";
+        var body = JsonSerializer.Serialize(new
+        {
+            size = 0,
+            query = new { terms = new Dictionary<string, Guid[]> { [field] = ids } },
+            aggs = new { remaining = new { terms = new { field, size = ids.Length } } }
+        });
+        var response = await _client.SearchAsync<BytesResponse>(_options.IndexName, body, ctx: ct);
+        if (!response.Success || response.Body == null) throw new IOException("Search audit unavailable.");
+        using var json = JsonDocument.Parse(response.Body);
+        var root = json.RootElement;
+        if (root.GetProperty("timed_out").GetBoolean() || root.GetProperty("_shards").GetProperty("failed").GetInt32() != 0)
+            throw new IOException("Partial search audit.");
+        return root.GetProperty("aggregations").GetProperty("remaining").GetProperty("buckets")
+            .EnumerateArray().Select(b => b.GetProperty("key").GetGuid()).Intersect(ids).ToHashSet();
+    }
 
     public async Task UpdateDocumentFileMetadataAsync(Guid documentFileId, string? subject, string? grade, string? year)
     {

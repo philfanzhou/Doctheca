@@ -6,8 +6,11 @@ namespace Doctheca.Database;
 
 public class DocthecaDbContext : DbContext
 {
-    public DocthecaDbContext(DbContextOptions<DocthecaDbContext> options) : base(options)
+    public string? CleanupScope { get; }
+
+    public DocthecaDbContext(DbContextOptions<DocthecaDbContext> options, CleanupNamespace? scope = null) : base(options)
     {
+        CleanupScope = scope?.Id;
     }
 
     /// <summary>
@@ -30,9 +33,17 @@ public class DocthecaDbContext : DbContext
     public DbSet<DocumentStructureNodeEntity> DocumentStructureNodes { get; set; } = null!;
     public DbSet<DocumentStructureAudioEntity> DocumentStructureAudio { get; set; } = null!;
 
+    public DbSet<CleanupItem> Cleanup => Set<CleanupItem>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.Entity<CleanupItem>(item =>
+        {
+            item.Property(x => x.Id).ValueGeneratedNever();
+            item.HasIndex(x => new { x.State, x.Due });
+            item.HasIndex(x => x.OwnerId);
+        });
 
         modelBuilder.Entity<DocumentFileEntity>(entity =>
         {

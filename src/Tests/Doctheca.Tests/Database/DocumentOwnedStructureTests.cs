@@ -1,4 +1,11 @@
 using System.Data.Common;
+using Amazon.S3;
+using Amazon.S3.Model;
+using Doctheca.Service.Cleanup;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging.Abstractions;
+using Moq;
 using System.Text.Json;
 using Doctheca.Database;
 using Doctheca.Database.Entities;
@@ -109,7 +116,15 @@ public sealed class DocumentOwnedStructureTests(PostgreSqlMigrationFixture fixtu
         await context.GetService<IMigrator>().MigrateAsync(Current);
         if (mutation == "unbound") await context.DocumentStructureNodes.ExecuteUpdateAsync(set => set
             .SetProperty(node => node.ParseId, (Guid?)null).SetProperty(node => node.StartSequence, (int?)null).SetProperty(node => node.EndSequence, (int?)null));
-        if (mutation == "origin-deleted") await new DocumentParseRepository(context).DeleteAsync(seed.Parse);
+        if (mutation == "origin-deleted")
+        {
+            // This fixture deliberately targets the historical ownership schema.
+            // Reproduce that version's deletion before the durable outbox existed.
+            await context.DocumentStructureNodes.Where(node => node.ParseId == seed.Parse).ExecuteUpdateAsync(set => set
+                .SetProperty(node => node.ParseId, (Guid?)null).SetProperty(node => node.StartSequence, (int?)null)
+                .SetProperty(node => node.EndSequence, (int?)null));
+            await context.DocumentParses.Where(x => x.Id == seed.Parse).ExecuteDeleteAsync();
+        }
         if (mutation == "origin-null") await context.DocumentStructureAudio.ExecuteUpdateAsync(set => set.SetProperty(audio => audio.ParseId, (Guid?)null));
         if (mutation == "new-tree") await context.DocumentStructureTrees.ExecuteUpdateAsync(set => set.SetProperty(tree => tree.OriginParseId, (Guid?)null));
         if (mutation == "rebound")
@@ -499,6 +514,133 @@ public sealed class DocumentOwnedStructureTests(PostgreSqlMigrationFixture fixtu
         Assert.Equal(expected, result.Page!.Revision);
         var missing = await repository.ReadImageAsync(seed.Node, Guid.NewGuid(), expected, default);
         Assert.Equal(InternalContentStatus.NotFound, missing.Status);
+    }
+
+    [Theory]
+    [InlineData("referenced", "protected")]
+    [InlineData("changed", "review")]
+    [InlineData("expired", "removed")]
+    [InlineData("audit", "waiting")]
+    public async Task Legacy_inventory_requires_stable_version_no_reference_and_a_committed_copy(string scenario, string expected)
+    {
+        await SeedAsync();
+        using var db = ScopedDatabase();
+        var time = DateTimeOffset.UtcNow.AddDays(-9);
+        const string path = "documents/mineru/test/image.jpg";
+        const string etag = "\"aabb\"";
+        byte[] bytes = [10, 23, 37];
+        var item = new CleanupItem { Kind = "legacy", ObjectKey = path, Scope = db.CleanupScope, CreatedAt = time };
+        db.Cleanup.Add(item);
+        await db.SaveChangesAsync();
+        var s3 = new Mock<IAmazonS3>(MockBehavior.Strict);
+        var modified = time.AddDays(-1).UtcDateTime;
+        var file = new S3Object { Key = path, ETag = etag, LastModified = modified, Size = bytes.Length };
+        s3.Setup(x => x.ListObjectsV2Async(It.IsAny<ListObjectsV2Request>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((ListObjectsV2Request r, CancellationToken _) => new ListObjectsV2Response {
+                IsTruncated = false, S3Objects = path.StartsWith(r.Prefix, StringComparison.Ordinal) ? [file] : [] });
+        var store = new VersionedBucket(s3.Object, "fixture", "");
+        var inventory = new LibraryInventory(db, new ConfigurationBuilder().Build(), NullLogger.Instance);
+        await inventory.ScanAsync(store, true, time, default);
+        item.State.Should().Be("waiting");
+        if (scenario == "changed") file.ETag = "\"ccdd\"";
+        if (scenario == "referenced")
+            await db.DocumentParses.ExecuteUpdateAsync(set => set.SetProperty(x => x.ZipPath, path));
+        if (scenario == "expired")
+        {
+            s3.Setup(x => x.GetObjectAsync(It.Is<GetObjectRequest>(r => r.Key == path && r.EtagToMatch == etag),
+                It.IsAny<CancellationToken>())).ReturnsAsync(new GetObjectResponse
+                { ResponseStream = new MemoryStream(bytes), ETag = etag, LastModified = modified, ContentLength = bytes.Length });
+            s3.SetupSequence(x => x.GetObjectMetadataAsync("fixture", path, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new GetObjectMetadataResponse { ETag = etag, ContentLength = bytes.Length, LastModified = modified })
+                .ThrowsAsync(new AmazonS3Exception("missing") { StatusCode = System.Net.HttpStatusCode.NotFound });
+            s3.Setup(x => x.DeleteObjectAsync(It.Is<DeleteObjectRequest>(r => r.IfMatch == etag && r.Key == path),
+                It.IsAny<CancellationToken>())).ReturnsAsync(new DeleteObjectResponse { HttpStatusCode = System.Net.HttpStatusCode.NoContent });
+        }
+        await inventory.ScanAsync(store, scenario != "audit", DateTimeOffset.UtcNow, default);
+        var row = await db.Cleanup.AsNoTracking().SingleAsync(x => x.Id == item.Id);
+        row.State.Should().Be(expected);
+        if (scenario == "expired") row.Backup.Should().Equal(bytes);
+        else row.Backup.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Cleanup_downgrade_refuses_to_drop_any_recovery_data(bool sql)
+    {
+        await SeedAsync();
+        var row = new CleanupItem { Kind = "legacy", State = "removed", Backup = [1, 2, 3] };
+        using (var db = ScopedDatabase())
+        {
+            db.Cleanup.Add(row);
+            await db.SaveChangesAsync();
+            var error = await Record.ExceptionAsync(async () =>
+            {
+                if (sql) await MigrationGoldenStates.ExecuteRawAsync(db, await File.ReadAllTextAsync(
+                    StructureMigrationTests.RollbackScriptPath(MigrationExecutor.CleanupMigrationId)));
+                else await db.GetService<IMigrator>().MigrateAsync(MigrationExecutor.AddParseReviewsMigrationId);
+            });
+            error.Should().NotBeNull();
+            error!.ToString().Should().Contain("Archive and resolve cleanup receipts");
+        }
+        using var reloaded = ScopedDatabase();
+        (await reloaded.Cleanup.SingleAsync(x => x.Id == row.Id)).Backup.Should().Equal(row.Backup!);
+        (await MigrationGoldenStates.ReadAppliedHistoryAsync(reloaded)).Should().EndWith(MigrationExecutor.CleanupMigrationId);
+    }
+
+    private DocthecaDbContext ScopedDatabase() => new(new DbContextOptionsBuilder<DocthecaDbContext>()
+        .UseNpgsql(fixture.GetConnectionString(_database)).Options, new CleanupNamespace("fixture"));
+
+    [Fact]
+    public async Task Deleting_only_a_parse_preserves_the_source_tree_and_audio_and_durably_retries_search()
+    {
+        var seed = await SeedAsync();
+        using var setup = ScopedDatabase();
+        await new DocumentParseRepository(setup).DeleteAsync(seed.Parse);
+        (await setup.DocumentFiles.AnyAsync(x => x.Id == seed.File)).Should().BeTrue();
+        (await setup.DocumentStructureNodes.AnyAsync(x => x.Id == seed.Node)).Should().BeTrue();
+        (await setup.DocumentStructureAudio.CountAsync()).Should().Be(1);
+        (await setup.Cleanup.AnyAsync(x => x.Kind == "audio" || x.Kind == "document")).Should().BeFalse();
+        var search = new Mock<Doctheca.Domain.Repositories.ISearchIndexService>();
+        search.SetupSequence(x => x.DeleteParseIndexAsync(seed.Parse)).ThrowsAsync(new IOException()).Returns(Task.CompletedTask);
+        using var provider = new ServiceCollection().AddSingleton(search.Object).BuildServiceProvider();
+        var worker = new CleanupWorker(provider.GetRequiredService<IServiceScopeFactory>(),
+            new ConfigurationBuilder().Build(), NullLogger<CleanupWorker>.Instance);
+        await worker.DrainAsync(setup, provider, "Audit", default);
+        using var restarted = ScopedDatabase();
+        var job = await restarted.Cleanup.SingleAsync(x => x.Kind == "parse-index");
+        job.State.Should().Be("retry");
+        job.Due = DateTimeOffset.UtcNow.AddMinutes(-1);
+        await restarted.SaveChangesAsync();
+        await worker.DrainAsync(restarted, provider, "Audit", default);
+        (await restarted.Cleanup.AsNoTracking().SingleAsync(x => x.Id == job.Id)).State.Should().Be("completed");
+    }
+
+    [Fact]
+    public async Task Reinstated_source_and_audio_references_do_not_contact_storage()
+    {
+        var seed = await SeedAsync();
+        using var db = ScopedDatabase();
+        var source = Guid.NewGuid();
+        await db.DocumentFiles.Where(x => x.Id == seed.File).ExecuteUpdateAsync(set => set
+            .SetProperty(x => x.FilePath, (string?)null).SetProperty(x => x.StructaDocDocumentId, source));
+        var audioPath = "audio/" + Guid.NewGuid().ToString("N");
+        await db.DocumentStructureAudio.ExecuteUpdateAsync(set => set.SetProperty(x => x.ObjectKey, audioPath));
+        var client = new Mock<Doctheca.Service.StructaDoc.IStructaDocClient>();
+        using var provider = new ServiceCollection().AddSingleton(client.Object).BuildServiceProvider();
+        var item = new CleanupItem { Kind = "audio", ObjectKey = audioPath, Scope = db.CleanupScope };
+        (await CleanupWorker.ProcessAsync(db, provider, item, default)).Should().Be("protected");
+        var remote = new CleanupItem { Kind = "document", TargetId = source, Scope = db.CleanupScope };
+        (await CleanupWorker.ProcessAsync(db, provider, remote, default)).Should().Be("protected");
+        var file = new CleanupItem { Kind = "file-index", TargetId = seed.File, Scope = db.CleanupScope };
+        (await CleanupWorker.ProcessAsync(db, provider, file, default)).Should().Be("protected");
+        await new DocumentFileRepository(db).DeleteWithAudioAsync(seed.File);
+        (await db.Cleanup.CountAsync(x => x.Kind == "document" && x.TargetId == source)).Should().Be(1);
+        (await db.Cleanup.CountAsync(x => x.Kind == "audio" && x.ObjectKey == audioPath)).Should().Be(1);
+        (await db.Cleanup.CountAsync(x => x.Kind == "file-index" && x.TargetId == seed.File)).Should().Be(1);
+        var mismatched = await db.Cleanup.SingleAsync(x => x.Kind == "audio");
+        (await CleanupWorker.ProcessAsync(db, provider, mismatched, default)).Should().Be("review");
+        client.VerifyNoOtherCalls();
     }
 
     private async Task<(Guid File, Guid Parse, Guid Node)> SeedAsync()

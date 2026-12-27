@@ -6,6 +6,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Typed conditional DELETE with If-Match for legacy object recovery. -->
+    <PackageReference Include="AWSSDK.S3" Version="4.0.102.1" />
     <PackageReference Include="Markdig" Version="1.6.0" />
     <PackageReference Include="OpenSearch.Net" Version="2.4.0" />
     <!-- ServiceMantle.Web types used directly by the Service layer: ServiceLogContext for the

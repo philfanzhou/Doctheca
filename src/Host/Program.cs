@@ -111,6 +111,7 @@ builder.Services.AddAdminOidc(builder.Configuration);
 var fallbackConnectionString = builder.Configuration.GetConnectionString("Default");
 var connectionString = SharedPostgreSqlConnectionStringFactory.BuildOrFallback(builder.Configuration, fallbackConnectionString)
     ?? throw new InvalidOperationException("ConnectionStrings:Default is not configured");
+builder.Services.AddSingleton(Doctheca.Service.Cleanup.CleanupWorker.Namespace(builder.Configuration));
 builder.Services.AddDbContext<DocthecaDbContext>(options =>
 {
     options.UseNpgsql(connectionString);
@@ -216,7 +217,7 @@ builder.Services.AddSingleton<IStructaDocClient>(sp =>
     var factory = sp.GetRequiredService<IHttpClientFactory>();
     var options = sp.GetRequiredService<IOptions<StructaDocOptions>>();
     var logger = sp.GetRequiredService<ILogger<StructaDocClient>>();
-    return new StructaDocClient(factory.CreateClient("StructaDoc"), options, logger);
+    return new StructaDocClient(factory.CreateClient("StructaDoc"), options, logger, sp.GetRequiredService<IServiceScopeFactory>());
 });
 
 // Background Workers
@@ -224,6 +225,7 @@ builder.Services.AddScoped<IStructaDocParseResultSync, StructaDocParseResultSync
 builder.Services.AddScoped<ImageContentSource>();
 builder.Services.AddScoped<ReadingSource>();
 builder.Services.AddHostedService<StructaDocParseWorker>();
+builder.Services.AddHostedService<Doctheca.Service.Cleanup.CleanupWorker>();
 
 var app = builder.Build();
 // Startup diagnostics and initialization run on the main thread outside any request scope.
