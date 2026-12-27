@@ -431,6 +431,76 @@ public sealed class DocumentOwnedStructureTests(PostgreSqlMigrationFixture fixtu
         (await Record.ExceptionAsync(() => repo.GetReferencedObjectKeysAsync([key]))).Should().NotBeNull();
     }
 
+    [Fact]
+    public async Task SummaryPageFiltersBeforePagingAndProjectsOnlyTheLatestStatus()
+    {
+        await SeedAsync();
+        using var db = fixture.CreateContext(_database);
+        var timestamp = DateTimeOffset.UtcNow;
+        var files = Enumerable.Range(0, 25).Select(i => new DocumentFileEntity
+        { FileName = $"Fixture-{i}", CreatedAt = timestamp, FilePath = i == 0 ? "legacy.pdf" : null }).ToArray();
+        db.DocumentFiles.AddRange(files);
+        db.DocumentParses.AddRange(
+            new DocumentParseEntity
+            {
+                Id = Guid.Parse("00000000-0000-0000-0000-000000000001"),
+                DocumentFileId = files[0].Id,
+                Status = "parsed"
+            },
+            new DocumentParseEntity
+            {
+                Id = Guid.Parse("00000000-0000-0000-0000-000000000002"),
+                DocumentFileId = files[0].Id,
+                Status = "failed",
+                ErrorMessage = "fixture"
+            });
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+        var repository = new DocumentFileRepository(db);
+        var page = await repository.GetSummaryPageAsync(2, 20, "fixture-", "unparsed", "structure-only", default);
+        Assert.Equal(24, page.TotalCount);
+        Assert.Equal(4, page.Items.Count);
+        Assert.All(page.Items, item => Assert.Null(item.ParseStatus));
+        var latest = await repository.GetSummaryPageAsync(1, 20, "Fixture-", "failed", "with-source", default);
+        Assert.Equal("fixture", Assert.Single(latest.Items).ErrorMessage);
+        Assert.Empty((await repository.GetSummaryPageAsync(1, 20, "Fixture-", "parsed", null, default)).Items);
+        Assert.Empty(db.ChangeTracker.Entries());
+    }
+
+    [Fact]
+    public async Task StreamedContentRevisionMatchesThePublishedJsonFormat()
+    {
+        var seed = await SeedAsync();
+        using var db = fixture.CreateContext(_database);
+        var node = await db.DocumentStructureNodes.AsNoTracking().SingleAsync(n => n.Id == seed.Node);
+        var tree = await db.DocumentStructureNodes.AsNoTracking().Where(item => item.TreeId == node.TreeId)
+            .OrderBy(item => item.Id).Select(item => new
+            {
+                item.Id,
+                item.ParseId,
+                item.LevelId,
+                item.ParentId,
+                item.Name,
+                item.StartSequence,
+                item.EndSequence,
+                item.SortOrder,
+                item.CreatedAt,
+                item.UpdatedAt,
+                item.Level!.DefinitionId,
+                LevelName = item.Level.Name
+            }).ToListAsync();
+        var blocks = await db.DocumentParseBlocks.AsNoTracking().Where(b => b.ParseId == node.ParseId &&
+                b.Sequence >= node.StartSequence && b.Sequence <= node.EndSequence).OrderBy(b => b.Sequence)
+            .Select(b => new { b.Id, b.Sequence, b.ImageId }).ToListAsync();
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(new { node.DocumentFileId, node.TreeId, node.ParseId, tree, blocks });
+        var expected = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes));
+        var repository = new InternalStructureRepository(db.Options());
+        var result = await repository.ReadContentAsync(seed.Node, new(null, 10, expected), default);
+        Assert.Equal(expected, result.Page!.Revision);
+        var missing = await repository.ReadImageAsync(seed.Node, Guid.NewGuid(), expected, default);
+        Assert.Equal(InternalContentStatus.NotFound, missing.Status);
+    }
+
     private async Task<(Guid File, Guid Parse, Guid Node)> SeedAsync()
     {
         using var context = fixture.CreateContext(_database);

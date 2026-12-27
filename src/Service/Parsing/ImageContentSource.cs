@@ -46,12 +46,6 @@ public sealed class ImageContentSource
         }
 
         if (string.IsNullOrWhiteSpace(image.ImagePath)) return null;
-        var stream = await _objectStore.DownloadAsync(image.ImagePath);
-        if (ct.IsCancellationRequested)
-        {
-            if (stream is not null) await stream.DisposeAsync();
-            ct.ThrowIfCancellationRequested();
-        }
-        return stream;
+        return await _objectStore.DownloadWithCancellationAsync(image.ImagePath, ct);
     }
 }

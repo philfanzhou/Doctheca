@@ -20,9 +20,16 @@ public sealed partial class InternalStructureRepository
             .OrderBy(item => item.Id).Select(item => new { item.Id, item.ParseId, item.LevelId, item.ParentId, item.Name,
                 item.StartSequence, item.EndSequence, item.SortOrder, item.CreatedAt, item.UpdatedAt,
                 item.Level!.DefinitionId, LevelName = item.Level.Name }).ToListAsync(cancellationToken);
-        var blocks = await InRange(context, node).OrderBy(block => block.Sequence)
-            .Select(block => new { block.Id, block.Sequence, block.ImageId }).ToListAsync(cancellationToken);
-        return Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new { node.DocumentFileId, node.TreeId, node.ParseId, tree, blocks })));
+        var blocks = InRange(context, node).OrderBy(block => block.Sequence)
+            .Select(block => new { block.Id, block.Sequence, block.ImageId }).AsAsyncEnumerable();
+        // Finish the tree reader first. Npgsql cannot keep two readers open on one connection.
+        // Stream the unbounded block sequence into the existing canonical revision format.
+        using var hash = SHA256.Create();
+        await using var sink = new CryptoStream(Stream.Null, hash, CryptoStreamMode.Write);
+        await JsonSerializer.SerializeAsync(sink,
+            new { node.DocumentFileId, node.TreeId, node.ParseId, tree, blocks }, cancellationToken: cancellationToken);
+        await sink.FlushFinalBlockAsync(cancellationToken);
+        return Convert.ToHexStringLower(hash.Hash!);
     }
 
     public async Task<InternalContentRead> ReadContentAsync(Guid nodeId, InternalContentQuery query, CancellationToken cancellationToken)
@@ -59,15 +66,24 @@ public sealed partial class InternalStructureRepository
         if (!string.Equals(revision, await RevisionAsync(context, node, cancellationToken), StringComparison.OrdinalIgnoreCase))
             return new(InternalContentStatus.Changed);
         var blocks = InRange(context, node);
-        var image = await context.DocumentParseImages.AsNoTracking().Where(item => item.Id == imageId && item.ParseId == node.ParseId &&
-                blocks.Any(block => block.ImageId == item.Id))
-            .Select(item => new DocumentParseImage { Id = item.Id, ParseId = item.ParseId, ImagePath = item.ImagePath, ContentType = item.ContentType })
-            .SingleOrDefaultAsync(cancellationToken);
-        if (image is null) return new(InternalContentStatus.NotFound);
-        var parse = await context.DocumentParses.AsNoTracking().Where(item => item.Id == node.ParseId)
-            .Select(item => new DocumentParse { Id = item.Id, StructaDocParseRunId = item.StructaDocParseRunId }).SingleAsync(cancellationToken);
+        var result = await (from image in context.DocumentParseImages.AsNoTracking()
+                            join parse in context.DocumentParses.AsNoTracking() on image.ParseId equals parse.Id
+                            where image.Id == imageId && image.ParseId == node.ParseId &&
+                                blocks.Any(block => block.ImageId == image.Id)
+                            select new
+                            {
+                                Image = new DocumentParseImage
+                                {
+                                    Id = image.Id,
+                                    ParseId = image.ParseId,
+                                    ImagePath = image.ImagePath,
+                                    ContentType = image.ContentType
+                                },
+                                Parse = new DocumentParse { Id = parse.Id, StructaDocParseRunId = parse.StructaDocParseRunId }
+                            }).SingleOrDefaultAsync(cancellationToken);
+        if (result is null) return new(InternalContentStatus.NotFound);
         cancellationToken.ThrowIfCancellationRequested();
         await transaction.CommitAsync(cancellationToken);
-        return new(InternalContentStatus.Found, parse, image);
+        return new(InternalContentStatus.Found, result.Parse, result.Image);
     }
 }

@@ -819,6 +819,13 @@ public sealed class ServiceMantleProblemDetailsTests : ServiceMantleIntegrationT
         public Task<DocumentFile?> GetByIdAsync(Guid id) =>
             Task.FromResult<DocumentFile?>(null);
 
+        public async Task<(List<DocumentFileSummary> Items, int TotalCount)> GetSummaryPageAsync(
+            int page, int size, string? fileName, string? parseStatus, string? sourceState, CancellationToken ct)
+        {
+            var (items, count) = await getListBehavior();
+            return (items.Select(file => new DocumentFileSummary(file, null, null, null)).ToList(), count);
+        }
+
         public Task<(List<DocumentFile> Items, int TotalCount)> GetListAsync(
             int page, int size, string? fileName = null) => getListBehavior();
 

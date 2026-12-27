@@ -160,7 +160,7 @@ public sealed class StructaDocParseWorker : BackgroundService
         _logger.LogInformation(
             "Uploading legacy document file {FileId} to StructaDoc before parsing", file.Id);
 
-        await using var source = await objectStore.DownloadAsync(file.FilePath);
+        await using var source = await objectStore.DownloadWithCancellationAsync(file.FilePath, ct);
         var uploaded = await client.UploadDocumentAsync(
             file.FileName,
             string.IsNullOrWhiteSpace(file.ContentType) ? "application/octet-stream" : file.ContentType,

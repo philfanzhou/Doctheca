@@ -1,4 +1,9 @@
 using FluentAssertions;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Doctheca.Common.ObjectStorage;
@@ -11,6 +16,54 @@ namespace Doctheca.Tests.Parsing;
 
 public class ImageContentSourceTests
 {
+    [Fact]
+    public async Task LargeLegacyImageRemainsSeekableAndDeletesTheTemporaryFile()
+    {
+        var content = new byte[256 * 1024];
+        content[^1] = 42;
+        var builder = WebApplication.CreateBuilder();
+        builder.Logging.ClearProviders();
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        await using var server = builder.Build();
+        server.Run(async context =>
+        {
+            if (context.Request.Query.ContainsKey("location"))
+            {
+                await context.Response.WriteAsync("<LocationConstraint>us-east-1</LocationConstraint>");
+                return;
+            }
+            context.Response.ContentLength = content.Length;
+            context.Response.ContentType = "image/png";
+            context.Response.Headers.ETag = "\"fixture\"";
+            if (!HttpMethods.IsHead(context.Request.Method)) await context.Response.Body.WriteAsync(content);
+        });
+        await server.StartAsync();
+        using var store = new S3ObjectStore(new StoreOptions
+        {
+            InternalEndpoint = new Uri(server.Urls.Single()).Authority,
+            BucketName = "fixture",
+            AccessKey = Guid.NewGuid().ToString("N"),
+            SecretKey = Guid.NewGuid().ToString("N")
+        });
+        string? tempPath;
+        await using (var stream = await store.DownloadAsync("legacy/image.png"))
+        {
+            var buffer = Assert.IsType<FileBufferingReadStream>(stream);
+            Assert.False(buffer.InMemory);
+            tempPath = buffer.TempFileName;
+            Assert.True(File.Exists(tempPath));
+            Assert.Equal(0, stream.Position);
+            Assert.Equal(content.Length, stream.Length);
+            stream.Seek(-1, SeekOrigin.End);
+            Assert.Equal(42, stream.ReadByte());
+        }
+        Assert.False(File.Exists(tempPath));
+        using var cancelled = new CancellationTokenSource();
+        cancelled.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            store.DownloadAsync("legacy/image.png", cancelled.Token));
+    }
+
     [Fact]
     public async Task LegacyParse_ReadsFromOss()
     {

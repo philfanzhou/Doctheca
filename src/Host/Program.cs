@@ -125,7 +125,7 @@ if (useLocalOss)
 else
 {
     builder.Services.Configure<StoreOptions>(builder.Configuration.GetSection("Oss"));
-    builder.Services.AddScoped<IObjectStore, S3ObjectStore>(sp =>
+    builder.Services.AddSingleton<IObjectStore, S3ObjectStore>(sp =>
     {
         var options = sp.GetRequiredService<IOptions<StoreOptions>>().Value;
         return new S3ObjectStore(options);

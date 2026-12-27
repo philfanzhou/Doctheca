@@ -141,6 +141,15 @@ for the same behavior. Keep public-ingress restrictions in place. No data rollba
 - The public-network reverse proxy for `/oss/` is managed by User Web Nginx; its upstream address is not generated dynamically from Consul,
   so when migrating SeaweedFS you must also modify `conf/nginx.conf` in the User Web deployment directory and restart User Web.
 
+## Legacy S3 downloads
+
+The S3 client is shared for the lifetime of the host. Downloads that need a seekable stream
+for range requests or parser input keep up to 64 KiB in memory and spill larger payloads to
+the ASP.NET temporary directory. Provide a private, writable, disk-backed `ASPNETCORE_TEMP`
+(or the OS temporary directory) and budget for the full size of concurrent legacy reads.
+The files are removed when their streams close. Avoid memory-backed volumes when the objective
+is to reduce resident memory. Direct source downloads continue to stream to the response.
+
 ## Structure Audio Storage (issue #90)
 
 The persistence and object-lifecycle foundation (#107) reserves `audio/` in the existing S3 bucket.
@@ -562,3 +571,21 @@ connection still counts against the login role limit. Shorter transactions and H
 therefore complement pool budgets rather than replacing them. No schema or data migration is
 required. Rollback removes the service-specific overrides and restores the previous application
 version; it does not change database role limits or learning records.
+
+## Pool budget in the launch script
+
+Export `Database__Pool__MaximumSize`, `Database__Pool__MinimumSize` and
+`Database__ApplicationName` per service before calling `start.sh`.
+For example, a maximum of 6 and minimum of 0 allow one pooled data source per
+replica to use up to six physical sessions. Include all replicas and rollout
+overlap in the server budget. The script accepts positive maxima and nonnegative
+minima in decimal without leading zeros (up to nine digits). Set both together.
+Confirm pooling is enabled and inspect the effective settings at startup and in
+`pg_stat_activity`. Unset these variables and recreate the container with its
+previous configuration to roll back.
+
+The script also passes through the optional `Database__Pool__IdleLifetimeSeconds`
+and `Database__Pool__PruningIntervalSeconds`. Use positive decimal integers up
+to nine digits. Configure them together, for example 60 and 5. The idle lifetime
+must cover the pruning interval. Verify session counts and connection checkout
+latency after a burst. Restore the previous settings to roll back.

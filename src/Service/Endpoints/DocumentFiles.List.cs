@@ -1,5 +1,5 @@
 using System;
-using System.Collections.Generic;
+using System.Threading;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Http;
@@ -14,7 +14,7 @@ public static partial class DocumentFiles
 
     private static async Task<IResult> List(
         IDocumentFileService fileService,
-        IDocumentParseService parseService,
+        CancellationToken ct,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         [FromQuery] string? parseStatus = null,
@@ -25,36 +25,8 @@ public static partial class DocumentFiles
             return Results.BadRequest(new { success = false, message = "Invalid sourceState" });
         if (DocumentListPaging.Validate(page, pageSize) is { } error) return error;
 
-        // Fetch a larger set to allow in-memory filtering by parseStatus
-        var fetchPage = 1;
-        var fetchSize = string.IsNullOrEmpty(parseStatus) ? pageSize : 200;
-        var allEnriched = new List<(DocumentFile File, string? ParseStatus, string? ErrorMessage, DateTimeOffset? ParsedAt)>();
-
-        while (true)
-        {
-            var (items, totalCount) = await fileService.GetListAsync(fetchPage, fetchSize, fileName);
-            foreach (var f in items)
-            {
-                var parse = await parseService.GetLatestByFileIdAsync(f.Id);
-                allEnriched.Add((f, parse?.Status, parse?.ErrorMessage, parse?.ParsedAt));
-            }
-            if (items.Count < fetchSize || allEnriched.Count >= totalCount) break;
-            fetchPage++;
-        }
-
-        // Filter by parseStatus
-        IEnumerable<(DocumentFile File, string? ParseStatus, string? ErrorMessage, DateTimeOffset? ParsedAt)> filtered = allEnriched;
-        if (!string.IsNullOrEmpty(parseStatus))
-        {
-            if (parseStatus == "unparsed")
-                filtered = filtered.Where(x => x.ParseStatus == null);
-            else
-                filtered = filtered.Where(x => x.ParseStatus == parseStatus);
-        }
-
-        if (sourceState is not null) filtered = filtered.Where(x => x.File.SourceState == sourceState);
-        var totalFiltered = filtered.Count();
-        var paged = filtered.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+        var (paged, totalFiltered) = await fileService.GetSummaryPageAsync(
+            page, pageSize, fileName, parseStatus, sourceState, ct);
 
         var data = paged.Select(f => new
         {
