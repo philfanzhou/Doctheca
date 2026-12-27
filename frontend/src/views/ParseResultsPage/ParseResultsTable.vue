@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import { reactive } from 'vue'
 import { formatTime } from '../../utils/format'
 import ParseStatusBadge from '../../components/ParseStatusBadge.vue'
 import { iconHtml } from '../../utils/icons'
 import { getDocumentFile } from '../../services/documentApi'
-import { exportParseHtml, exportParseMarkdown } from '../../services/exportApi'
+import { previewCleanMarkdown, exportParseHtml, exportParseMarkdown } from '../../services/exportApi'
 import { useToast } from '../../composables/useToast'
 import type { DocumentParse } from '../../services/types'
 import {
@@ -31,8 +32,14 @@ function modelBadgeHtml(modelVersion: string): string {
   return `<span class="badge amber">VLM</span>`
 }
 
+const clean = reactive<Record<string, boolean>>({})
+
 async function openMarkdownForRow(row: DocumentParse) {
   try {
+    if (clean[row.id]) {
+      openMarkdown(row.fileName, await previewCleanMarkdown(row.id))
+      return
+    }
     const response = await getDocumentFile(row.fileId)
     const detail = response.data
     const parse = detail.parses?.find((p) => p.id === row.id)
@@ -48,7 +55,7 @@ async function openMarkdownForRow(row: DocumentParse) {
 
 async function openHtmlPreviewForRow(parseId: string) {
   try {
-    await openHtmlPreview(exportParseHtml(parseId).then((r) => r.blob))
+    await openHtmlPreview(exportParseHtml(parseId, clean[parseId]).then((r) => r.blob))
   } catch (e) {
     toastError(e instanceof Error ? e.message : '生成 HTML 失败')
   }
@@ -87,7 +94,7 @@ async function openImagesForRow(row: DocumentParse) {
 
 async function exportMarkdown(parseId: string) {
   try {
-    const { blob, fileName } = await exportParseMarkdown(parseId)
+    const { blob, fileName } = await exportParseMarkdown(parseId, clean[parseId])
     downloadBlob(blob, fileName)
     toastSuccess('导出成功')
   } catch (e) {
@@ -97,7 +104,7 @@ async function exportMarkdown(parseId: string) {
 
 async function exportHtml(parseId: string) {
   try {
-    const { blob, fileName } = await exportParseHtml(parseId)
+    const { blob, fileName } = await exportParseHtml(parseId, clean[parseId])
     downloadBlob(blob, fileName)
     toastSuccess('导出成功')
   } catch (e) {
@@ -142,6 +149,7 @@ async function exportHtml(parseId: string) {
             </td>
             <td style="text-align: right; white-space: nowrap">
               <template v-if="row.status === 'parsed'">
+                <label title="用于 Markdown、HTML 预览和导出"><input type="checkbox" v-model="clean[row.id]"> 阅读版</label>
                 <button class="btn btn-sm" @click="openMarkdownForRow(row)">MD</button>
                 <button class="btn btn-ghost btn-sm" @click="openHtmlPreviewForRow(row.id)">HTML</button>
                 <button class="btn btn-ghost btn-sm" @click="openJsonForRow(row, 'contentList', 'content_list.json')">JSON</button>

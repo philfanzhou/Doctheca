@@ -222,6 +222,7 @@ builder.Services.AddSingleton<IStructaDocClient>(sp =>
 // Background Workers
 builder.Services.AddScoped<IStructaDocParseResultSync, StructaDocParseResultSync>();
 builder.Services.AddScoped<ImageContentSource>();
+builder.Services.AddScoped<ReadingSource>();
 builder.Services.AddHostedService<StructaDocParseWorker>();
 
 var app = builder.Build();

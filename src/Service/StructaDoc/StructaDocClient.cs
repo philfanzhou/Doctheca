@@ -221,6 +221,18 @@ public sealed class StructaDocClient : IStructaDocClient
         return await response.Content.ReadAsStringAsync(ct);
     }
 
+    public async Task<string?> GetCleanMarkdownAsync(Guid parseRunId, CancellationToken ct = default)
+    {
+        using var response = await SendAsync(
+            new HttpRequestMessage(HttpMethod.Get, $"api/v1/parse-runs/{parseRunId:D}/markdown?mode=clean"),
+            "get-clean-markdown", ct);
+        if (!response.IsSuccessStatusCode)
+            throw await BuildErrorAsync(response, "get-clean-markdown", ct);
+        if (!response.Headers.TryGetValues("X-StructaDoc-Mode", out var values) ||
+            !values.SequenceEqual(new[] { "clean" })) return null;
+        return await response.Content.ReadAsStringAsync(ct);
+    }
+
     public async Task<Stream> GetDocumentContentAsync(Guid documentId, CancellationToken ct = default)
     {
         var response = await SendAsync(

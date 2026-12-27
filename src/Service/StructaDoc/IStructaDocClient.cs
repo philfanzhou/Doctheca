@@ -35,6 +35,9 @@ public interface IStructaDocClient
     /// <summary>Download the canonical Markdown artifact of a Parse Run.</summary>
     Task<string> GetMarkdownAsync(Guid parseRunId, CancellationToken ct = default);
 
+    /// <summary>Returns null when the upstream does not acknowledge the reading mode.</summary>
+    Task<string?> GetCleanMarkdownAsync(Guid parseRunId, CancellationToken ct = default);
+
     /// <summary>Open the content stream of one asset. Caller disposes the stream.</summary>
     Task<Stream> GetAssetContentAsync(Guid parseRunId, Guid assetId, CancellationToken ct = default);
 

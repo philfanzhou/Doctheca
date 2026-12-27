@@ -69,6 +69,27 @@ GET /admin/document-parses/{parseId:guid}/export/html
 
 **Responses**: same as 1.2, with the error codes of 1.3.
 
+### 1.5 Original and clean modes
+
+All four exports and the admin-only JSON preview
+`GET /admin/document-parses/{parseId}/markdown` accept an optional single
+`mode=original` (default) or `mode=clean`. The preview returns `success` and
+`markdownContent` with the usual authorized image URLs. Other or repeated
+values return 400. The document detail and parse list share the same opt-in
+switch for Markdown preview, HTML preview, HTML download and Markdown ZIP.
+
+Original uses the stored machine result. Clean compares it with the immutable
+upstream Markdown and requests the matching StructaDoc reading view only for
+a linked parse. The upstream must acknowledge the mode. Exports retain local
+image resolution and packaging. The response header `X-Doctheca-Mode` indicates
+the actual result. Missing data, mismatch, an older upstream or a read failure
+returns original and the UI asks the user to select original explicitly.
+Clean requests for manually reviewed records return 409 and direct the user to
+the reviewed structure instead of mixing machine text with reviewed content.
+The original file-detail response, search, structure sequences, reviews and
+persistence stay unchanged. No new provider call, model, schema or setting is
+required. Deploy StructaDoc first, then Doctheca. Either can be rolled back.
+
 ## 2. Route Registration
 
 ```csharp
