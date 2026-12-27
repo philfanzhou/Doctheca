@@ -479,6 +479,20 @@ public sealed class ServiceMantleProblemDetailsTests : ServiceMantleIntegrationT
             Assert.Equal("text/html", html.Content.Headers.ContentType?.MediaType);
             var body = await html.Content.ReadAsStringAsync();
             Assert.Contains("problem-details-probe", body);
+            Assert.Equal("original", html.Headers.GetValues("X-Doctheca-Mode").Single());
+            foreach (var path in new[]
+            {
+                $"document-files/{fileId}/export/html", $"document-files/{fileId}/export/markdown",
+                $"document-parses/{parseId}/export/html", $"document-parses/{parseId}/export/markdown",
+                $"document-parses/{parseId}/markdown"
+            })
+            {
+                using var bad = await SendAsync(client, $"/admin/{path}?mode=clean&mode=full", "admin");
+                Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
+                using var legacy = await SendAsync(client, $"/admin/{path}?mode=clean", "admin");
+                Assert.Equal(HttpStatusCode.OK, legacy.StatusCode);
+                Assert.Equal("original", legacy.Headers.GetValues("X-Doctheca-Mode").Single());
+            }
             Assert.DoesNotContain("application/problem+json", body);
             AssertNoBaseline(html);
         }

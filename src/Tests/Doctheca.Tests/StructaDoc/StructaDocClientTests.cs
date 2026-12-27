@@ -188,6 +188,27 @@ public class StructaDocClientTests
         assets[0].Name.Should().Be("img.jpg");
     }
 
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData("original", null)]
+    [InlineData("clean", "Reading text")]
+    public async Task Reading_requires_explicit_upstream_support(string? mode, string? expected)
+    {
+        var run = Guid.NewGuid();
+        var client = CreateClient(request =>
+        {
+            request.RequestUri!.PathAndQuery.Should().EndWith($"/parse-runs/{run:D}/markdown?mode=clean");
+            var response = new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("Reading text", Encoding.UTF8, "text/markdown")
+            };
+            if (mode != null) response.Headers.Add("X-StructaDoc-Mode", mode);
+            return response;
+        });
+
+        (await client.GetCleanMarkdownAsync(run)).Should().Be(expected);
+    }
+
     [Fact]
     public async Task GetMarkdownAsync_ReturnsContent()
     {

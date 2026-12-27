@@ -1,5 +1,5 @@
 {
-  "total": 1311,
+  "total": 1314,
   "shards": {
     "service-a": {
       "expected": 169,
@@ -43,7 +43,7 @@
       ]
     },
     "database-and-core": {
-      "expected": 776,
+      "expected": 779,
       "classes": [
         "Doctheca.Tests.Authentication.AdminOidcStoresTests",
         "Doctheca.Tests.Authentication.AdminOidcTicketStoreTests",

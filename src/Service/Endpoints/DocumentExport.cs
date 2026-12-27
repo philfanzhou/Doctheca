@@ -11,7 +11,7 @@ using Doctheca.Service.Parsing;
 
 namespace Doctheca.Service.Endpoints;
 
-public static class DocumentExport
+public static partial class DocumentExport
 {
     public static WebApplication MapDocumentExport(this WebApplication app)
     {
@@ -24,6 +24,7 @@ public static class DocumentExport
         var parseGroup = app.MapGroup("/admin/document-parses")
             .RequireAuthorization(AuthorizationPolicies.Admin);
 
+        parseGroup.MapGet("/{parseId:guid}/markdown", PreviewMarkdown);
         parseGroup.MapGet("/{parseId:guid}/export/markdown", ExportParseMarkdown);
         parseGroup.MapGet("/{parseId:guid}/export/html", ExportParseHtml);
 
@@ -35,8 +36,12 @@ public static class DocumentExport
         IDocumentFileService fileService,
         IDocumentParseService parseService,
         ImageContentSource imageSource,
+        HttpContext context,
+        string? mode,
+        [FromServices] ReadingSource reading,
         [FromServices] ILoggerFactory loggerFactory)
     {
+        if (!ReadingSource.Valid(context, mode)) return ReadingSource.Invalid();
         var logger = loggerFactory.CreateLogger(nameof(DocumentExport));
 
         var file = await fileService.GetByIdAsync(id);
@@ -47,7 +52,9 @@ public static class DocumentExport
         if (parse == null || parse.Status != DocumentParseStatus.Parsed)
             return Results.Json(new { success = false, message = "File is not parsed yet", errorCode = "DOCTHECA_FILE_NOT_PARSED" }, statusCode: StatusCodes.Status422UnprocessableEntity);
 
-        return await ExportMarkdownCore(file.FileName, parse, parseService, imageSource, logger);
+        var source = await reading.ResolveAsync(context, parse, mode);
+        if (source.Error != null) return source.Error;
+        return await ExportMarkdownCore(file.FileName, parse, source.Text, parseService, imageSource, logger);
     }
 
     private static async Task<IResult> ExportHtml(
@@ -55,8 +62,12 @@ public static class DocumentExport
         IDocumentFileService fileService,
         IDocumentParseService parseService,
         ImageContentSource imageSource,
+        HttpContext context,
+        string? mode,
+        [FromServices] ReadingSource reading,
         [FromServices] ILoggerFactory loggerFactory)
     {
+        if (!ReadingSource.Valid(context, mode)) return ReadingSource.Invalid();
         var logger = loggerFactory.CreateLogger(nameof(DocumentExport));
 
         var file = await fileService.GetByIdAsync(id);
@@ -67,7 +78,9 @@ public static class DocumentExport
         if (parse == null || parse.Status != DocumentParseStatus.Parsed)
             return Results.Json(new { success = false, message = "File is not parsed yet", errorCode = "DOCTHECA_FILE_NOT_PARSED" }, statusCode: StatusCodes.Status422UnprocessableEntity);
 
-        return await ExportHtmlCore(file.FileName, parse, parseService, imageSource, logger);
+        var source = await reading.ResolveAsync(context, parse, mode);
+        if (source.Error != null) return source.Error;
+        return await ExportHtmlCore(file.FileName, parse, source.Text, parseService, imageSource, logger);
     }
 
     private static async Task<IResult> ExportParseMarkdown(
@@ -75,8 +88,12 @@ public static class DocumentExport
         IDocumentParseService parseService,
         IDocumentFileService fileService,
         ImageContentSource imageSource,
+        HttpContext context,
+        string? mode,
+        [FromServices] ReadingSource reading,
         [FromServices] ILoggerFactory loggerFactory)
     {
+        if (!ReadingSource.Valid(context, mode)) return ReadingSource.Invalid();
         var logger = loggerFactory.CreateLogger(nameof(DocumentExport));
 
         var parse = await parseService.GetByIdAsync(parseId);
@@ -89,7 +106,9 @@ public static class DocumentExport
         var file = await fileService.GetByIdAsync(parse.DocumentFileId);
         var fileName = file?.FileName ?? "document";
 
-        return await ExportMarkdownCore(fileName, parse, parseService, imageSource, logger);
+        var source = await reading.ResolveAsync(context, parse, mode);
+        if (source.Error != null) return source.Error;
+        return await ExportMarkdownCore(fileName, parse, source.Text, parseService, imageSource, logger);
     }
 
     private static async Task<IResult> ExportParseHtml(
@@ -97,8 +116,12 @@ public static class DocumentExport
         IDocumentParseService parseService,
         IDocumentFileService fileService,
         ImageContentSource imageSource,
+        HttpContext context,
+        string? mode,
+        [FromServices] ReadingSource reading,
         [FromServices] ILoggerFactory loggerFactory)
     {
+        if (!ReadingSource.Valid(context, mode)) return ReadingSource.Invalid();
         var logger = loggerFactory.CreateLogger(nameof(DocumentExport));
 
         var parse = await parseService.GetByIdAsync(parseId);
@@ -111,7 +134,9 @@ public static class DocumentExport
         var file = await fileService.GetByIdAsync(parse.DocumentFileId);
         var fileName = file?.FileName ?? "document";
 
-        return await ExportHtmlCore(fileName, parse, parseService, imageSource, logger);
+        var source = await reading.ResolveAsync(context, parse, mode);
+        if (source.Error != null) return source.Error;
+        return await ExportHtmlCore(fileName, parse, source.Text, parseService, imageSource, logger);
     }
 
     // ── Shared core logic ──
@@ -119,13 +144,14 @@ public static class DocumentExport
     private static async Task<IResult> ExportMarkdownCore(
         string fileName,
         DocumentParse parse,
+        string source,
         IDocumentParseService parseService,
         ImageContentSource imageSource,
         ILogger logger)
     {
         var images = await parseService.GetImagesByParseIdAsync(parse.Id);
         var markdownContent = MarkdownExportHelper.ReplaceImagePathsRelative(
-            parse.MarkdownContent ?? string.Empty, images);
+            source, images);
 
         var zipStream = await MarkdownExportHelper.BuildMarkdownZipAsync(
             fileName, markdownContent, images, img => imageSource.OpenAsync(parse, img), logger);
@@ -137,13 +163,14 @@ public static class DocumentExport
     private static async Task<IResult> ExportHtmlCore(
         string fileName,
         DocumentParse parse,
+        string source,
         IDocumentParseService parseService,
         ImageContentSource imageSource,
         ILogger logger)
     {
         var images = await parseService.GetImagesByParseIdAsync(parse.Id);
         var markdownContent = await MarkdownExportHelper.ReplaceImagePathsBase64Async(
-            parse.MarkdownContent ?? string.Empty, images, img => imageSource.OpenAsync(parse, img), logger);
+            source, images, img => imageSource.OpenAsync(parse, img), logger);
 
         var htmlStream = MarkdownExportHelper.BuildHtmlStream(fileName, markdownContent);
         var htmlFileName = $"{Path.GetFileNameWithoutExtension(fileName)}.html";

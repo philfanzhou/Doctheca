@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { inject } from 'vue'
+import { inject, ref } from 'vue'
 import { formatTime } from '../../utils/format'
 import ParseStatusBadge from '../../components/ParseStatusBadge.vue'
 import { iconHtml } from '../../utils/icons'
-import { exportParseHtml, exportParseMarkdown } from '../../services/exportApi'
+import { previewCleanMarkdown, exportParseHtml, exportParseMarkdown } from '../../services/exportApi'
 import { useToast } from '../../composables/useToast'
 import {
   openMarkdown,
@@ -27,17 +27,24 @@ const emit = defineEmits<{
 const navigate = inject<(page: string, id?: string | null) => void>('navigate')
 const { success: toastSuccess, error: toastError } = useToast()
 
-function handleOpenMarkdown() {
+const clean = ref(false)
+
+async function handleOpenMarkdown() {
   if (!props.parse.markdownContent) {
     toastError('该解析结果没有 Markdown 内容')
     return
   }
-  openMarkdown(props.detail.fileName, props.parse.markdownContent)
+  try {
+    const text = clean.value ? await previewCleanMarkdown(props.parse.id) : props.parse.markdownContent
+    openMarkdown(props.detail.fileName, text)
+  } catch (e) {
+    toastError(e instanceof Error ? e.message : '加载 Markdown 失败')
+  }
 }
 
 async function handleOpenHtmlPreview() {
   try {
-    await openHtmlPreview(exportParseHtml(props.parse.id).then((r) => r.blob))
+    await openHtmlPreview(exportParseHtml(props.parse.id, clean.value).then((r) => r.blob))
   } catch (e) {
     toastError(e instanceof Error ? e.message : '生成 HTML 失败')
   }
@@ -62,7 +69,7 @@ function handleOpenImages() {
 
 async function handleExportMarkdown() {
   try {
-    const { blob, fileName } = await exportParseMarkdown(props.parse.id)
+    const { blob, fileName } = await exportParseMarkdown(props.parse.id, clean.value)
     downloadBlob(blob, fileName)
     toastSuccess('导出成功')
   } catch (e) {
@@ -72,7 +79,7 @@ async function handleExportMarkdown() {
 
 async function handleExportHtml() {
   try {
-    const { blob, fileName } = await exportParseHtml(props.parse.id)
+    const { blob, fileName } = await exportParseHtml(props.parse.id, clean.value)
     downloadBlob(blob, fileName)
     toastSuccess('导出成功')
   } catch (e) {
@@ -109,6 +116,7 @@ async function handleExportHtml() {
       <button class="btn btn-sm" @click="navigate?.('structure', props.parse.id)">
         <span v-html="iconHtml('book')"></span>结构标注
       </button>
+      <label title="用于 Markdown、HTML 预览和导出"><input type="checkbox" v-model="clean"> 阅读版</label>
       <button class="btn btn-ghost btn-sm" @click="handleOpenMarkdown">
         <span v-html="iconHtml('doc')"></span>Markdown
       </button>
