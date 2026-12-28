@@ -89,6 +89,7 @@ public class DocumentParseRepository : IDocumentParseRepository
 
     public async Task<List<DocumentParse>> GetByStatusesAsync(IReadOnlyCollection<string> statuses)
     {
+        if (statuses.Count == 0) return [];
         return await _context.DocumentParses.AsNoTracking()
             .Where(e => statuses.Contains(e.Status))
             .Select(e => MapToModel(e))
