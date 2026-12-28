@@ -16,7 +16,7 @@ public class DocumentParseBlockRepository : IDocumentParseBlockRepository
 
     public async Task<List<DocumentParseBlock>> GetByParseIdAsync(Guid parseId)
     {
-        return await _context.DocumentParseBlocks
+        return await _context.DocumentParseBlocks.AsNoTracking()
             .Where(b => b.ParseId == parseId)
             .OrderBy(b => b.PageId)
             .ThenBy(b => b.SortIndex)
@@ -46,7 +46,7 @@ public class DocumentParseBlockRepository : IDocumentParseBlockRepository
 
     public async Task<HashSet<int>> GetSequencesAsync(Guid parseId)
     {
-        var sequences = await _context.DocumentParseBlocks
+        var sequences = await _context.DocumentParseBlocks.AsNoTracking()
             .Where(b => b.ParseId == parseId && b.Sequence != null)
             .Select(b => b.Sequence!.Value)
             .ToListAsync();
