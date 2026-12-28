@@ -1,10 +1,42 @@
 {
   "total": 1326,
   "shards": {
-    "service-c": {
-      "expected": 19,
+    "service-c-1": {
+      "expected": 1,
       "classes": [
         "Doctheca.Tests.Integration.AdminHostedFrontendTests"
+      ],
+      "methods": [
+        "SourceFreeBook58_OneConsoleSave_AllInternalUrlsReallyPlay_ThenSourceBindingAndReparseKeepEveryRecording"
+      ]
+    },
+    "service-c-2": {
+      "expected": 11,
+      "classes": [
+        "Doctheca.Tests.Integration.AdminHostedFrontendTests"
+      ],
+      "methods": [
+        "BrowserCreatesBookWithExternalServicesUnconfigured",
+        "FixedProviderFailuresStayAtRetryEntry",
+        "OfficialAudioIsImportedReviewedAndSavedInTheConsole",
+        "SearchDrawerReleasesPageClicksTabAndFocusAndPreservesFilters",
+        "SharedDrawerInitialOpenRapidToggleAndUnmountRestoreOwnedState",
+        "StructureIsConfiguredMarkedSavedAndReloadedInTheConsole"
+      ]
+    },
+    "service-c-3": {
+      "expected": 7,
+      "classes": [
+        "Doctheca.Tests.Integration.AdminHostedFrontendTests"
+      ],
+      "methods": [
+        "AnonymousInternalAudio_PlaysRealBytesInChromiumWithoutStorageUrlsOrCredentials",
+        "DeepLinkLoginExpiryReauthenticationAndStandardLogout",
+        "NodeAudioPlaysRealWaveHandlesFailuresAndReleasesResources",
+        "ProductionNonLoopbackHttpCompletesLoginCsrfWriteAndStandardLogout",
+        "RequiredPolicyEditor_DefaultsValidatesReloadsEscapesNamesAndRetainsCsrfBoundary",
+        "SourceFreeBook_FourteenUnitsReloadAttachParseAndBindThroughTheRealConsole",
+        "UpstreamLogoutFailureShowsOnlyLocalExit"
       ]
     },
     "shard-1": {

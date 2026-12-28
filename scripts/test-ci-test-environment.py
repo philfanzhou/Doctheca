@@ -23,13 +23,42 @@ verify_spec.loader.exec_module(verify_results)
 
 
 def verify_discovery(lines, manifest):
-    # A theory may expand only during execution. Check classes here and counts in TRX.
-    actual = {line.strip().split("(", 1)[0].rsplit(".", 1)[0]
-              for line in lines if line.startswith("    ") and line.strip()}
+    # A theory may expand only during execution. Check classes and split methods
+    # here; exact execution counts stay verified in TRX.
+    discovered = {}
+    for line in lines:
+        if not line.startswith("    ") or not line.strip():
+            continue
+        qualified = line.strip().split("(", 1)[0]
+        class_name, separator, method_name = qualified.rpartition(".")
+        if not separator or not class_name or not method_name:
+            raise ValueError("SHARD_DISCOVERY_MISMATCH malformed=" + qualified)
+        discovered.setdefault(class_name, set()).add(method_name)
+    actual = set(discovered)
     planned = {name for entry in manifest["shards"].values() for name in entry["classes"]}
     if not actual or actual != planned:
         raise ValueError(f"SHARD_DISCOVERY_MISMATCH missing={sorted(actual - planned)} "
                          f"stale={sorted(planned - actual)}")
+    split = {}
+    owners = {}
+    for shard, entry in manifest["shards"].items():
+        methods = entry.get("methods")
+        if methods is None:
+            continue
+        class_name = entry["classes"][0]
+        for method in methods:
+            key = (class_name, method)
+            if key in owners:
+                raise ValueError(f"SHARD_DISCOVERY_MISMATCH duplicate={class_name}.{method} "
+                                 f"shards={sorted({owners[key], shard})}")
+            owners[key] = shard
+            split.setdefault(class_name, set()).add(method)
+    for class_name, assigned in split.items():
+        found = discovered.get(class_name, set())
+        if assigned != found:
+            raise ValueError(f"SHARD_DISCOVERY_MISMATCH class={class_name} "
+                             f"missing={sorted(found - assigned)} "
+                             f"stale={sorted(assigned - found)}")
 
 
 class EnvironmentFailures(unittest.TestCase):
@@ -40,6 +69,28 @@ class EnvironmentFailures(unittest.TestCase):
         for lines in ([], discovery + ["    Suite.Second.Test"], ["    Suite.Second.Test"]):
             with self.subTest(lines=lines), self.assertRaisesRegex(ValueError, "SHARD_DISCOVERY_MISMATCH"):
                 verify_discovery(lines, manifest)
+
+    def test_discovery_checks_split_class_methods(self):
+        manifest = {"shards": {
+            "one": {"classes": ["Suite.First"], "methods": ["Case"]},
+            "two": {"classes": ["Suite.First"], "methods": ["Other"]},
+        }}
+        lines = ["    Suite.First.Case(input: 1.5)", "    Suite.First.Other"]
+        verify_discovery(lines, manifest)
+        duplicate = {"shards": {
+            "one": {"classes": ["Suite.First"], "methods": ["Case", "Other"]},
+            "two": {"classes": ["Suite.First"], "methods": ["Other"]},
+        }}
+        stale = {"shards": {
+            "one": {"classes": ["Suite.First"], "methods": ["Case", "Missing"]},
+            "two": {"classes": ["Suite.First"], "methods": ["Other"]},
+        }}
+        for broken_manifest, broken_lines in (
+            (manifest, lines[:1]), (stale, lines), (duplicate, lines),
+        ):
+            with self.subTest(manifest=broken_manifest, lines=broken_lines), \
+                 self.assertRaisesRegex(ValueError, "SHARD_DISCOVERY_MISMATCH"):
+                verify_discovery(broken_lines, broken_manifest)
 
     def inspect(self, data):
         return patch.object(ci.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, json.dumps([data])))
@@ -121,18 +172,38 @@ class EnvironmentFailures(unittest.TestCase):
     def test_shard_manifest_covers_the_suite_once(self):
         manifest = json.loads(ci.SHARD_MANIFEST.read_text())
         self.assertEqual(manifest["total"], 1326)
-        seen = set()
+        full_classes = set()
+        split_classes = {}
+        split_owners = {}
         expected = 0
         for name, entry in manifest["shards"].items():
             self.assertRegex(name, "^[a-z0-9-]+$")
             self.assertGreater(len(entry["classes"]), 0)
             for cls in entry["classes"]:
                 self.assertTrue(cls.startswith("Doctheca.Tests."), cls)
-                self.assertNotIn(cls, seen)
-                seen.add(cls)
-            filter_expression = ci.shard_filter(entry)
-            self.assertEqual(filter_expression.split("|"),
-                             [f"FullyQualifiedName~{cls}." for cls in entry["classes"]])
+            methods = entry.get("methods")
+            if methods is None:
+                for cls in entry["classes"]:
+                    self.assertNotIn(cls, full_classes)
+                    self.assertNotIn(cls, split_classes)
+                    full_classes.add(cls)
+                filter_expression = ci.shard_filter(entry)
+                self.assertEqual(filter_expression.split("|"),
+                                 [f"FullyQualifiedName~{cls}." for cls in entry["classes"]])
+            else:
+                self.assertEqual(len(entry["classes"]), 1)
+                cls = entry["classes"][0]
+                self.assertNotIn(cls, full_classes)
+                self.assertGreater(len(methods), 0)
+                for method in methods:
+                    self.assertRegex(method, "^[A-Za-z0-9_]+$")
+                    key = (cls, method)
+                    self.assertNotIn(key, split_owners)
+                    split_owners[key] = name
+                split_classes.setdefault(cls, set()).update(methods)
+                filter_expression = ci.shard_filter(entry)
+                self.assertEqual(filter_expression.split("|"),
+                                 [f"FullyQualifiedName~{cls}.{method}" for method in methods])
             expected += entry["expected"]
         self.assertEqual(expected, 1326)
 
@@ -141,6 +212,8 @@ class EnvironmentFailures(unittest.TestCase):
         cases = [
             (["helper", "test", "--shard", "shard-1"],
              ci.shard_filter(manifest["shards"]["shard-1"]), "doctheca-ut-shard-1.trx"),
+            (["helper", "test", "--shard", "service-c-1"],
+             ci.shard_filter(manifest["shards"]["service-c-1"]), "doctheca-ut-service-c-1.trx"),
             (["helper", "test", "--filter", "FullyQualifiedName~Doctheca.Tests.ConstantsTests."],
              "FullyQualifiedName~Doctheca.Tests.ConstantsTests.", "doctheca-ut.trx"),
             (["helper", "test"], None, "doctheca-ut.trx"),
@@ -160,7 +233,7 @@ class EnvironmentFailures(unittest.TestCase):
 
     def test_print_filter_exposes_shard_selection_for_host_runs(self):
         manifest = json.loads(ci.SHARD_MANIFEST.read_text())
-        for shard in ("shard-1", "service-c", "shard-6"):
+        for shard in ("shard-1", "service-c-1", "service-c-3", "shard-6"):
             output = io.StringIO()
             argv = ["helper", "test", "--shard", shard, "--print-filter"]
             with self.subTest(shard=shard), patch("sys.argv", argv), redirect_stdout(output), \
@@ -199,6 +272,19 @@ class EnvironmentFailures(unittest.TestCase):
                 phase = json.loads(report.read_text())["phases"][-1]
                 self.assertEqual(phase["error"], expected_error)
 
+    def test_method_filter_requires_single_class_and_valid_names(self):
+        self.assertEqual(
+            ci.shard_filter({"classes": ["Suite.One"], "methods": ["Case", "Other"]}),
+            "FullyQualifiedName~Suite.One.Case|FullyQualifiedName~Suite.One.Other")
+        for entry in (
+            {"classes": ["Suite.One", "Suite.Two"], "methods": ["Case"]},
+            {"classes": ["Suite.One"], "methods": []},
+            {"classes": ["Suite.One"], "methods": ["Case", "Case"]},
+            {"classes": ["Suite.One"], "methods": ["Bad-Name"]},
+        ):
+            with self.subTest(entry=entry), self.assertRaises(ci.SetupError):
+                ci.shard_filter(entry)
+
     def test_result_verification_requires_exact_counts(self):
         def trx(cls, passed=True):
             outcome = "Passed" if passed else "Failed"
@@ -207,7 +293,7 @@ class EnvironmentFailures(unittest.TestCase):
             return f"""<?xml version="1.0" encoding="utf-8"?>
 <TestRun xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
   <TestDefinitions>
-    <UnitTest name="{cls}.Passes" id="t1"><TestMethod className="{cls}" /></UnitTest>
+    <UnitTest name="{cls}.Passes" id="t1"><TestMethod className="{cls}" name="Passes" /></UnitTest>
   </TestDefinitions>
   <Results>
     <UnitTestResult testId="t1" testName="{cls}.Passes" outcome="{outcome}" />
@@ -235,6 +321,34 @@ class EnvironmentFailures(unittest.TestCase):
             (directory / "unit-test-results-two" / "result.trx").unlink()
             with self.assertRaises(verify_results.VerificationError):
                 verify_results.verify(directory, manifest, expected_total=2)
+
+    def test_result_verification_enforces_method_selection(self):
+        def trx(method):
+            return f"""<?xml version="1.0" encoding="utf-8"?>
+<TestRun xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <TestDefinitions>
+    <UnitTest name="Doctheca.Tests.One.{method}" id="t1"><TestMethod className="Doctheca.Tests.One" name="{method}" /></UnitTest>
+  </TestDefinitions>
+  <Results>
+    <UnitTestResult testId="t1" testName="Doctheca.Tests.One.{method}" outcome="Passed" />
+  </Results>
+  <ResultSummary>
+    <Counters total="1" executed="1" passed="1" failed="0" error="0"
+              timeout="0" aborted="0" notExecuted="0" />
+  </ResultSummary>
+</TestRun>"""
+        manifest = {"total": 1, "shards": {
+            "one": {"expected": 1, "classes": ["Doctheca.Tests.One"], "methods": ["Expected"]},
+        }}
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            folder = directory / "unit-test-results-one"
+            folder.mkdir()
+            (folder / "result.trx").write_text(trx("Expected"), encoding="utf-8")
+            verify_results.verify(directory, manifest, expected_total=1)
+            (folder / "result.trx").write_text(trx("Other"), encoding="utf-8")
+            with self.assertRaises(verify_results.VerificationError):
+                verify_results.verify(directory, manifest, expected_total=1)
 
 
 def linux_cancellation_probe():
