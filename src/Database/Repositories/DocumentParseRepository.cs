@@ -97,8 +97,9 @@ public class DocumentParseRepository : IDocumentParseRepository
 
     public async Task<(List<DocumentParse> Items, int TotalCount)> GetListAsync(int page, int size, string? search = null)
     {
-        var query = _context.DocumentParses.AsNoTracking()
-            .Include(e => e.DocumentFile);
+        var query = _context.DocumentParses
+            .Include(e => e.DocumentFile)
+            .AsNoTracking();
 
         if (!string.IsNullOrWhiteSpace(search))
         {
