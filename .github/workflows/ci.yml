@@ -52,7 +52,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [service-c-1, service-c-2, service-c-3, shard-1, shard-2, shard-3, shard-4, shard-5, shard-6]
+        shard: [service-c-1, service-c-2, service-c-3, shard-1, shard-2, shard-3, shard-4, shard-5, shard-6, shard-7, shard-8]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

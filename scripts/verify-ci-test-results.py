@@ -63,10 +63,14 @@ def verify(directory, manifest, expected_total=EXPECTED_TOTAL):
         require(len(results) == values["executed"], f"TRX_RESULT_COUNT_MISMATCH: {name}")
         require(all(result.attrib.get("outcome") == "Passed" for result in results),
                 f"SHARD_NON_PASSING_RESULT: {name}")
-        require(all(definitions.get(result.attrib.get("testId")) is not None and
-                    definitions[result.attrib["testId"]][0] in classes and
-                    (not methods or definitions[result.attrib["testId"]][1] in methods)
-                    for result in results),
+        def selected(result):
+            definition = definitions.get(result.attrib.get("testId"))
+            if definition is None:
+                return False
+            class_name, method_name = definition
+            return class_name in classes or f"{class_name}.{method_name}" in methods
+
+        require(all(selected(result) for result in results),
                 f"SHARD_TEST_OUTSIDE_CLASSES: {name}")
         require(values["total"] == entry["expected"] and values["executed"] == entry["expected"] and
                 values["passed"] == entry["expected"] and values["failed"] == 0 and
