@@ -126,12 +126,13 @@ checks and both complete image architectures are unchanged.
 
 Only the `service-c` shard (`AdminHostedFrontendTests`, 19 browser tests) runs inside the
 prepared browser environment, together with the wrapper failure tests and probes. The
-other four shards run `dotnet test --configuration Release --no-build` directly on the
+other six shards run `dotnet test --configuration Release --no-build` directly on the
 hosted runner against the same Docker daemon, using the filter resolved from
 `scripts/ci-test-shards.json` by `ci-test-environment.py test --shard <name> --print-filter`.
-The non-browser integration classes formerly in `service-c` are part of
-`database-and-core`. Every shard uploads one TRX report, and `Build & Test` verifies the
-exact 1,326-test total and class partition. After the Release build, run
+The non-browser integration classes formerly in `service-c` are distributed across the
+other six shards, which are balanced by measured class durations. Every shard uploads one
+TRX report, and `Build & Test` verifies the exact
+1,326-test total and class partition. After the Release build, run
 `python3 scripts/test-ci-test-environment.py --check-discovery` to compare the classes
 reported by `dotnet test --list-tests` with the shard manifest. Register new classes in
 the manifest and update the expected execution counts when the suite changes.
