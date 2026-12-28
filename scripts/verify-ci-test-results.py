@@ -30,7 +30,8 @@ def read_trx(path):
     for unit in root.findall("t:TestDefinitions/t:UnitTest", NAMESPACES):
         method = unit.find("t:TestMethod", NAMESPACES)
         if method is not None:
-            definitions[unit.attrib.get("id")] = method.attrib.get("className")
+            definitions[unit.attrib.get("id")] = (
+                method.attrib.get("className"), method.attrib.get("name"))
     results = root.findall("t:Results/t:UnitTestResult", NAMESPACES)
     return counters.attrib, definitions, results
 
@@ -50,6 +51,7 @@ def verify(directory, manifest, expected_total=EXPECTED_TOTAL):
     passed_total = 0
     for name, entry in shards.items():
         classes = set(entry["classes"])
+        methods = set(entry.get("methods", []))
         trx_files = sorted((directory / f"unit-test-results-{name}").glob("*.trx"))
         require(len(trx_files) == 1, f"SHARD_TRX_COUNT_MISMATCH: {name}={len(trx_files)}")
         counters, definitions, results = read_trx(trx_files[0])
@@ -61,7 +63,10 @@ def verify(directory, manifest, expected_total=EXPECTED_TOTAL):
         require(len(results) == values["executed"], f"TRX_RESULT_COUNT_MISMATCH: {name}")
         require(all(result.attrib.get("outcome") == "Passed" for result in results),
                 f"SHARD_NON_PASSING_RESULT: {name}")
-        require(all(definitions.get(result.attrib.get("testId")) in classes for result in results),
+        require(all(definitions.get(result.attrib.get("testId")) is not None and
+                    definitions[result.attrib["testId"]][0] in classes and
+                    (not methods or definitions[result.attrib["testId"]][1] in methods)
+                    for result in results),
                 f"SHARD_TEST_OUTSIDE_CLASSES: {name}")
         require(values["total"] == entry["expected"] and values["executed"] == entry["expected"] and
                 values["passed"] == entry["expected"] and values["failed"] == 0 and

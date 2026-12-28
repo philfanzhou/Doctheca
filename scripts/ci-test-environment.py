@@ -25,6 +25,7 @@ DOCKER = ["docker", "--host", "unix:///var/run/docker.sock"]
 SHARD_MANIFEST = Path(__file__).resolve().parent / "ci-test-shards.json"
 FILTER_PATTERN = re.compile(r"^[A-Za-z0-9_.~=|!() ]+$")
 CLASS_PATTERN = re.compile(r"^[A-Za-z0-9_.]+$")
+METHOD_PATTERN = re.compile(r"^[A-Za-z0-9_]+$")
 SHARD_NAME_PATTERN = re.compile(r"^[a-z0-9-]+$")
 RESULT_NAME_PATTERN = re.compile(r"^[A-Za-z0-9_-]+\.trx$")
 
@@ -57,6 +58,15 @@ def shard_filter(entry):
     if (not isinstance(classes, list) or not classes or
             not all(isinstance(cls, str) and CLASS_PATTERN.fullmatch(cls) for cls in classes)):
         raise SetupError("CI_TEST_SHARD_INVALID")
+    methods = entry.get("methods")
+    if methods is not None:
+        if (len(classes) != 1 or not isinstance(methods, list) or not methods or
+                len(set(methods)) != len(methods) or
+                not all(isinstance(method, str) and METHOD_PATTERN.fullmatch(method)
+                        for method in methods)):
+            raise SetupError("CI_TEST_SHARD_INVALID")
+        return validate_filter("|".join(
+            f"FullyQualifiedName~{classes[0]}.{method}" for method in methods))
     return validate_filter("|".join(f"FullyQualifiedName~{cls}." for cls in classes))
 
 

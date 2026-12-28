@@ -124,18 +124,24 @@ Checkout, the .NET build, Node 20 frontend checks (run once in the parallel
 verification still run on the disposable hosted runner. The C# and JavaScript CodeQL
 checks and both complete image architectures are unchanged.
 
-Only the `service-c` shard (`AdminHostedFrontendTests`, 19 browser tests) runs inside the
-prepared browser environment, together with the wrapper failure tests and probes. The
-other six shards run `dotnet test --configuration Release --no-build` directly on the
-hosted runner against the same Docker daemon, using the filter resolved from
-`scripts/ci-test-shards.json` by `ci-test-environment.py test --shard <name> --print-filter`.
-The non-browser integration classes formerly in `service-c` are distributed across the
-other six shards, which are balanced by measured class durations. Every shard uploads one
-TRX report, and `Build & Test` verifies the exact
-1,326-test total and class partition. After the Release build, run
+Only the `service-c-1`, `service-c-2` and `service-c-3` shards (`AdminHostedFrontendTests`,
+19 browser tests) run inside the prepared browser environment. They partition that class
+by method: `service-c-1` isolates the 58-recording long scenario, `service-c-2` runs 11
+tests, and `service-c-3` runs the remaining 7 tests together with the wrapper failure
+tests and probes. The other six shards run `dotnet test --configuration Release --no-build`
+directly on the hosted runner against the same Docker daemon, using the filter resolved
+from `scripts/ci-test-shards.json` by `ci-test-environment.py test --shard <name>
+--print-filter`. The non-browser integration classes formerly in `service-c` are
+distributed across the other six shards, which are balanced by measured class durations.
+Every shard uploads one TRX report, and `Build & Test` verifies the exact 1,326-test
+total and class/method partition. A shard entry may list `methods` for a single class;
+discovery then requires the assigned methods to cover every method of that split class
+exactly once, and result verification rejects any result outside the shard's method
+selection. After the Release build, run
 `python3 scripts/test-ci-test-environment.py --check-discovery` to compare the classes
-reported by `dotnet test --list-tests` with the shard manifest. Register new classes in
-the manifest and update the expected execution counts when the suite changes.
+and split methods reported by `dotnet test --list-tests` with the shard manifest. Register
+new classes or methods in the manifest and update the expected execution counts when
+the suite changes.
 
 The environment is the official `mcr.microsoft.com/playwright/dotnet:v1.65.2-noble`,
 pinned to OCI index
@@ -175,8 +181,9 @@ memory and no privileged mode. Termination stops/removes its unique wrapper name
 it never prunes other containers, networks or caches. Runner disposal is the final
 cleanup boundary after forced job cancellation.
 
-On the browser shard, the `Prepare test browser environment`, `Verify test environment
-failures` and `Unit tests` steps separate setup time from test failures. The uploaded
+On every browser shard, the `Prepare test browser environment` and `Unit tests` steps
+separate setup time from test failures; `Verify test environment failures` and the
+wrapper discovery check run once on `service-c-3`. The uploaded
 `reports/ci-test-environment.json` records UTC starts, elapsed seconds, cold/warm
 identity, image/tool/browser versions and failure status, alongside the original TRX.
 Use GitHub job timestamps to measure queue delay and total job duration separately;
