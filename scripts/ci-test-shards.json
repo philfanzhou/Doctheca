@@ -23,13 +23,9 @@
       ]
     },
     "service-c": {
-      "expected": 67,
+      "expected": 19,
       "classes": [
-        "Doctheca.Tests.Integration.AdminHostedFrontendTests",
-        "Doctheca.Tests.Integration.ServiceMantleCorrelationTests",
-        "Doctheca.Tests.Integration.ServiceMantleProblemDetailsTests",
-        "Doctheca.Tests.Integration.ServiceMantleSecurityHeadersTests",
-        "Doctheca.Tests.Integration.StructureAudioLifecycleTests"
+        "Doctheca.Tests.Integration.AdminHostedFrontendTests"
       ]
     },
     "service-d": {
@@ -43,7 +39,7 @@
       ]
     },
     "database-and-core": {
-      "expected": 790,
+      "expected": 838,
       "classes": [
         "Doctheca.Tests.Authentication.AdminOidcStoresTests",
         "Doctheca.Tests.Authentication.AdminOidcTicketStoreTests",
@@ -111,7 +107,11 @@
         "Doctheca.Tests.Structure.DocumentStructureServiceTests",
         "Doctheca.Tests.Structure.StructureAudioMatcherTests",
         "Doctheca.Tests.Structure.StructureDefinitionServiceTests",
-        "Doctheca.Tests.Structure.StructurePathResolverTests"
+        "Doctheca.Tests.Structure.StructurePathResolverTests",
+        "Doctheca.Tests.Integration.ServiceMantleCorrelationTests",
+        "Doctheca.Tests.Integration.ServiceMantleProblemDetailsTests",
+        "Doctheca.Tests.Integration.ServiceMantleSecurityHeadersTests",
+        "Doctheca.Tests.Integration.StructureAudioLifecycleTests"
       ]
     }
   }

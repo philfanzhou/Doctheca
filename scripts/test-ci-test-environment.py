@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Failure-path tests for the CI wrapper's external Docker/tool boundary."""
 import importlib.util
+import io
 import json
+from contextlib import redirect_stdout
 from pathlib import Path
 import signal
 import stat
@@ -137,6 +139,29 @@ class EnvironmentFailures(unittest.TestCase):
                 self.assertEqual(container.call_args.args[2], "test")
                 self.assertEqual(container.call_args.kwargs["test_filter"], expected_filter)
                 self.assertEqual(container.call_args.kwargs["trx_name"], expected_trx)
+
+    def test_print_filter_exposes_shard_selection_for_host_runs(self):
+        manifest = json.loads(ci.SHARD_MANIFEST.read_text())
+        for shard in ("service-a", "service-c", "database-and-core"):
+            output = io.StringIO()
+            argv = ["helper", "test", "--shard", shard, "--print-filter"]
+            with self.subTest(shard=shard), patch("sys.argv", argv), redirect_stdout(output), \
+                 patch.object(ci, "toolchain") as toolchain:
+                self.assertEqual(ci.main(), 0)
+            self.assertEqual(output.getvalue().strip(), ci.shard_filter(manifest["shards"][shard]))
+            toolchain.assert_not_called()
+
+    def test_print_filter_requires_a_known_shard(self):
+        for argv, expected_error in [
+            (["helper", "test", "--print-filter"], "CI_TEST_SHARD_REQUIRED"),
+            (["helper", "test", "--shard", "missing", "--print-filter"], "CI_TEST_SHARD_UNKNOWN"),
+        ]:
+            stderr = io.StringIO()
+            with self.subTest(argv=argv), patch("sys.argv", argv), \
+                 patch("sys.stderr", stderr), patch.object(ci, "toolchain") as toolchain:
+                self.assertEqual(ci.main(), 1)
+            self.assertEqual(stderr.getvalue().strip(), expected_error)
+            toolchain.assert_not_called()
 
     def test_invalid_selection_is_rejected(self):
         cases = [
