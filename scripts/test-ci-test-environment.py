@@ -139,8 +139,8 @@ class EnvironmentFailures(unittest.TestCase):
     def test_test_phase_passes_selection_to_container(self):
         manifest = json.loads(ci.SHARD_MANIFEST.read_text())
         cases = [
-            (["helper", "test", "--shard", "service-a"],
-             ci.shard_filter(manifest["shards"]["service-a"]), "doctheca-ut-service-a.trx"),
+            (["helper", "test", "--shard", "shard-1"],
+             ci.shard_filter(manifest["shards"]["shard-1"]), "doctheca-ut-shard-1.trx"),
             (["helper", "test", "--filter", "FullyQualifiedName~Doctheca.Tests.ConstantsTests."],
              "FullyQualifiedName~Doctheca.Tests.ConstantsTests.", "doctheca-ut.trx"),
             (["helper", "test"], None, "doctheca-ut.trx"),
@@ -160,7 +160,7 @@ class EnvironmentFailures(unittest.TestCase):
 
     def test_print_filter_exposes_shard_selection_for_host_runs(self):
         manifest = json.loads(ci.SHARD_MANIFEST.read_text())
-        for shard in ("service-a", "service-c", "database-and-core"):
+        for shard in ("shard-1", "service-c", "shard-6"):
             output = io.StringIO()
             argv = ["helper", "test", "--shard", shard, "--print-filter"]
             with self.subTest(shard=shard), patch("sys.argv", argv), redirect_stdout(output), \
@@ -185,7 +185,7 @@ class EnvironmentFailures(unittest.TestCase):
         cases = [
             (["helper", "test", "--filter", "FullyQualifiedName~X;Y"], "CI_TEST_FILTER_INVALID"),
             (["helper", "test", "--shard", "missing"], "CI_TEST_SHARD_UNKNOWN"),
-            (["helper", "prepare", "--shard", "service-a"], "CI_TEST_FILTER_REQUIRES_TEST"),
+            (["helper", "prepare", "--shard", "shard-1"], "CI_TEST_FILTER_REQUIRES_TEST"),
         ]
         with tempfile.TemporaryDirectory() as temporary:
             report = Path(temporary) / "reports/environment.json"
