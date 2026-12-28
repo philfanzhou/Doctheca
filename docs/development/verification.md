@@ -131,7 +131,10 @@ hosted runner against the same Docker daemon, using the filter resolved from
 `scripts/ci-test-shards.json` by `ci-test-environment.py test --shard <name> --print-filter`.
 The non-browser integration classes formerly in `service-c` are part of
 `database-and-core`. Every shard uploads one TRX report, and `Build & Test` verifies the
-exact 1,325-test total and class partition.
+exact 1,326-test total and class partition. After the Release build, run
+`python3 scripts/test-ci-test-environment.py --check-discovery` to compare the classes
+reported by `dotnet test --list-tests` with the shard manifest. Register new classes in
+the manifest and update the expected execution counts when the suite changes.
 
 The environment is the official `mcr.microsoft.com/playwright/dotnet:v1.65.2-noble`,
 pinned to OCI index
@@ -195,7 +198,7 @@ the job in 19m13s. The post-audio-import workload in PR #138 took 22m16s, includ
 18m52s of tests. These observations explain the dependency bottleneck and remaining
 network/test variability; they do not establish a fixed percentage improvement.
 Compare the actual post-change cold and warm reports and complete job durations,
-including all 1,325 current tests and the two 58-recording browser scenarios.
+including all 1,326 current tests and the two 58-recording browser scenarios.
 
 This helper is Linux AMD64 CI tooling. On macOS/other local hosts use the native
 verification commands and install the matching browser through

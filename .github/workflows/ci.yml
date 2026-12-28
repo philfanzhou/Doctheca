@@ -80,11 +80,13 @@ jobs:
       - name: Resolve shard filter
         if: matrix.shard != 'service-c'
         id: shard
-        run: echo "filter=$(python3 scripts/ci-test-environment.py test --shard ${{ matrix.shard }} --print-filter)" >> "$GITHUB_OUTPUT"
+        run: |
+          filter=$(python3 scripts/ci-test-environment.py test --shard "${{ matrix.shard }}" --print-filter)
+          echo "filter=$filter" >> "$GITHUB_OUTPUT"
 
       - name: Test CI environment failure handling
         if: matrix.shard == 'service-c'
-        run: python3 scripts/test-ci-test-environment.py
+        run: python3 scripts/test-ci-test-environment.py --check-discovery
 
       - name: Prepare test browser environment
         if: matrix.shard == 'service-c'

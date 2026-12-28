@@ -22,7 +22,25 @@ verify_results = importlib.util.module_from_spec(verify_spec)
 verify_spec.loader.exec_module(verify_results)
 
 
+def verify_discovery(lines, manifest):
+    # A theory may expand only during execution. Check classes here and counts in TRX.
+    actual = {line.strip().split("(", 1)[0].rsplit(".", 1)[0]
+              for line in lines if line.startswith("    ") and line.strip()}
+    planned = {name for entry in manifest["shards"].values() for name in entry["classes"]}
+    if not actual or actual != planned:
+        raise ValueError(f"SHARD_DISCOVERY_MISMATCH missing={sorted(actual - planned)} "
+                         f"stale={sorted(planned - actual)}")
+
+
 class EnvironmentFailures(unittest.TestCase):
+    def test_discovery_rejects_unassigned_and_stale_classes(self):
+        manifest = {"shards": {"only": {"classes": ["Suite.First"]}}}
+        discovery = ["    Suite.First.Case(input: 1.5)"]
+        verify_discovery(discovery, manifest)
+        for lines in ([], discovery + ["    Suite.Second.Test"], ["    Suite.Second.Test"]):
+            with self.subTest(lines=lines), self.assertRaisesRegex(ValueError, "SHARD_DISCOVERY_MISMATCH"):
+                verify_discovery(lines, manifest)
+
     def inspect(self, data):
         return patch.object(ci.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, json.dumps([data])))
 
@@ -102,7 +120,7 @@ class EnvironmentFailures(unittest.TestCase):
 
     def test_shard_manifest_covers_the_suite_once(self):
         manifest = json.loads(ci.SHARD_MANIFEST.read_text())
-        self.assertEqual(manifest["total"], 1325)
+        self.assertEqual(manifest["total"], 1326)
         seen = set()
         expected = 0
         for name, entry in manifest["shards"].items():
@@ -113,10 +131,10 @@ class EnvironmentFailures(unittest.TestCase):
                 self.assertNotIn(cls, seen)
                 seen.add(cls)
             filter_expression = ci.shard_filter(entry)
-            self.assertTrue(filter_expression.startswith("FullyQualifiedName~"))
-            self.assertIn("|FullyQualifiedName~", filter_expression)
+            self.assertEqual(filter_expression.split("|"),
+                             [f"FullyQualifiedName~{cls}." for cls in entry["classes"]])
             expected += entry["expected"]
-        self.assertEqual(expected, 1325)
+        self.assertEqual(expected, 1326)
 
     def test_test_phase_passes_selection_to_container(self):
         manifest = json.loads(ci.SHARD_MANIFEST.read_text())
@@ -253,6 +271,12 @@ def linux_cancellation_probe():
 
 
 if __name__ == "__main__":
+    if "--check-discovery" in sys.argv:
+        sys.argv.remove("--check-discovery")
+        discovery = subprocess.run(
+            ["dotnet", "test", "src/Doctheca.sln", "-c", "Release", "--no-build", "--list-tests"],
+            cwd=ci.ROOT, check=True, text=True, capture_output=True, timeout=120)
+        verify_discovery(discovery.stdout.splitlines(), json.loads(ci.SHARD_MANIFEST.read_text()))
     linux = "--linux" in sys.argv
     if linux: sys.argv.remove("--linux")
     result = unittest.main(exit=False)

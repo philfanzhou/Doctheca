@@ -1,5 +1,5 @@
 {
-  "total": 1325,
+  "total": 1326,
   "shards": {
     "service-a": {
       "expected": 169,
@@ -39,7 +39,7 @@
       ]
     },
     "database-and-core": {
-      "expected": 838,
+      "expected": 839,
       "classes": [
         "Doctheca.Tests.Authentication.AdminOidcStoresTests",
         "Doctheca.Tests.Authentication.AdminOidcTicketStoreTests",
@@ -80,6 +80,7 @@
         "Doctheca.Tests.DocumentParseServiceTests.DocumentParseServiceUpdateStatusTests",
         "Doctheca.Tests.Hosting.CorrelationPipelineSemanticsTests",
         "Doctheca.Tests.IndexManagerTests",
+        "Doctheca.Tests.ObjectStorage.DownloadConcurrencyTests",
         "Doctheca.Tests.ObjectStorage.ThumbnailHelperTests",
         "Doctheca.Tests.OpenSearch.AnnotationSnippetTests",
         "Doctheca.Tests.OpenSearch.CurrentBindingIndexTests",
