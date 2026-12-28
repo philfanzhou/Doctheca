@@ -70,12 +70,15 @@ public class S3ObjectStore : IObjectStore, IDisposable
     private readonly Lazy<IMinioClient> _presignClient;
     private readonly Lazy<IMinioClient> _audioPresignClient;
     private readonly string _bucketName;
+    private readonly SemaphoreSlim? _downloads;
     private readonly Lazy<Uri?> _publicBaseUri;
 
     public S3ObjectStore(StoreOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
 
+        if (options.DownloadConcurrency is int limit)
+            _downloads = new SemaphoreSlim(limit, limit);
         _bucketName = options.BucketName;
         _internalClient = BuildClient(
             options.InternalEndpoint,
@@ -136,6 +139,7 @@ public class S3ObjectStore : IObjectStore, IDisposable
         if (_audioPresignClient.IsValueCreated) _audioPresignClient.Value.Dispose();
         if (_presignClient.IsValueCreated && !ReferenceEquals(_presignClient.Value, _internalClient))
             _presignClient.Value.Dispose();
+        _downloads?.Dispose();
         _internalClient.Dispose();
     }
 
@@ -145,6 +149,7 @@ public class S3ObjectStore : IObjectStore, IDisposable
     {
         // Legacy range and parser consumers need a seekable stream after the SDK callback exits.
         // Spill larger objects to the ASP.NET temporary directory instead of growing a byte array.
+        if (_downloads != null) await _downloads.WaitAsync(cancellationToken);
         FileBufferingReadStream? buffered = null;
         try
         {
@@ -165,6 +170,7 @@ public class S3ObjectStore : IObjectStore, IDisposable
             if (buffered != null) await buffered.DisposeAsync();
             throw;
         }
+        finally { _downloads?.Release(); }
     }
 
     public async Task CopyToAsync(string objectPath, Stream destination, CancellationToken cancellationToken)
@@ -329,6 +335,7 @@ public class S3ObjectStore : IObjectStore, IDisposable
 
 public class StoreOptions
 {
+    public int? DownloadConcurrency { get; set; }
     public string InternalEndpoint { get; set; } = "localhost:8333";
     public bool InternalSecure { get; set; }
     public string AccessKey { get; set; } = "seaweedfs_admin";

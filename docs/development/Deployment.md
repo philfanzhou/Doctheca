@@ -601,3 +601,16 @@ Set `Cleanup__Mode` to Off, Audit (default) or Automatic. Audit inventories afte
 S3 listing must finish within 100,000 entries. An unchanged version must survive seven days of observation. A restored reference, changed version or missing proof prevents retirement. Per pass limits are 32 objects, 32 MiB each, 64 MiB total. Recovery bytes are committed in PostgreSQL before a conditional DELETE. For recovery stop the worker and writers, verify SHA-256, restore to an unused key with the recorded media type, reconcile metadata from a consistent backup and verify download before resuming in Audit. The journal cannot replace normal backups of explicit user deletions.
 
 The administrator overview reads `GET /admin/document-files/cleanup` for counts and up to 100 redacted attention records. `POST /admin/document-files/cleanup/{id}/retry` brings a retry or pending confirmation forward. Neither endpoint can force removal. Investigate repeated failures, namespace mismatches and review rows before enabling automation. Never delete unknown objects by age.
+
+## Optional download concurrency
+
+When large downloads contend with interactive writes on a shared storage node,
+set `Oss__DownloadConcurrency` to a positive integer from 1 to 9999 before
+running `start.sh`. This sets `Oss:DownloadConcurrency`. Omit the setting
+to keep the previous unlimited behavior.
+
+The per-instance limit applies to legacy S3 downloads while they are buffered to a seekable stream. The slot is released before the caller reads the buffered file. Direct streaming, uploads and signing are unchanged.
+Waiting callers can cancel. Budget all replicas together. A lower limit can
+increase download latency. Compare download throughput and P95 with edit
+and CRUD P95 under concurrent load before retaining a value. To roll back,
+remove the setting and restart the service.
