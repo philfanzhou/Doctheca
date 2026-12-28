@@ -76,7 +76,7 @@ public class DocumentFileRepository : IDocumentFileRepository
 
     public async Task<(List<DocumentFile> Items, int TotalCount)> GetListAsync(int page, int size, string? fileName = null)
     {
-        var query = _context.DocumentFiles.AsQueryable();
+        var query = _context.DocumentFiles.AsNoTracking();
 
         if (!string.IsNullOrWhiteSpace(fileName))
             query = query.Where(e => e.FileName.ToLower().Contains(fileName.ToLower()));

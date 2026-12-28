@@ -81,7 +81,7 @@ public class DocumentParseRepository : IDocumentParseRepository
 
     public async Task<List<DocumentParse>> GetByStatusAsync(string status)
     {
-        return await _context.DocumentParses
+        return await _context.DocumentParses.AsNoTracking()
             .Where(e => e.Status == status)
             .Select(e => MapToModel(e))
             .ToListAsync();
@@ -89,7 +89,7 @@ public class DocumentParseRepository : IDocumentParseRepository
 
     public async Task<List<DocumentParse>> GetByStatusesAsync(IReadOnlyCollection<string> statuses)
     {
-        return await _context.DocumentParses
+        return await _context.DocumentParses.AsNoTracking()
             .Where(e => statuses.Contains(e.Status))
             .Select(e => MapToModel(e))
             .ToListAsync();
@@ -97,9 +97,8 @@ public class DocumentParseRepository : IDocumentParseRepository
 
     public async Task<(List<DocumentParse> Items, int TotalCount)> GetListAsync(int page, int size, string? search = null)
     {
-        var query = _context.DocumentParses
-            .Include(e => e.DocumentFile)
-            .AsQueryable();
+        var query = _context.DocumentParses.AsNoTracking()
+            .Include(e => e.DocumentFile);
 
         if (!string.IsNullOrWhiteSpace(search))
         {
@@ -193,7 +192,7 @@ public class DocumentParseRepository : IDocumentParseRepository
 
     public async Task<List<DocumentParse>> GetByFileIdAsync(Guid documentFileId)
     {
-        return await _context.DocumentParses
+        return await _context.DocumentParses.AsNoTracking()
             .Where(e => e.DocumentFileId == documentFileId)
             .OrderByDescending(e => e.Id)
             .Select(e => MapToModel(e))
