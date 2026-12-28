@@ -117,12 +117,24 @@ dotnet test src/Doctheca.sln --configuration Release \
 
 ### GitHub-hosted browser test environment
 
-`Build & Test` keeps its 30-minute limit and runs the complete existing Release suite,
+`Build & Test` keeps its 30-minute limit and gates the complete existing Release suite,
 including real Chromium, PostgreSQL, MinIO, OpenSearch and loopback Kestrel/OIDC.
-Checkout, the .NET build, Node 20/frontend checks, the original production Dockerfile
-build and startup/failure-exit verification still run on the disposable hosted runner.
-The C# and JavaScript CodeQL checks and both complete image architectures are unchanged.
-Only `dotnet test --no-build` runs inside the prepared browser environment.
+Checkout, the .NET build, Node 20 frontend checks (run once in the parallel
+`Admin frontend` job), the original production Dockerfile build and startup/failure-exit
+verification still run on the disposable hosted runner. The C# and JavaScript CodeQL
+checks and both complete image architectures are unchanged.
+
+Only the `service-c` shard (`AdminHostedFrontendTests`, 19 browser tests) runs inside the
+prepared browser environment, together with the wrapper failure tests and probes. The
+other four shards run `dotnet test --configuration Release --no-build` directly on the
+hosted runner against the same Docker daemon, using the filter resolved from
+`scripts/ci-test-shards.json` by `ci-test-environment.py test --shard <name> --print-filter`.
+The non-browser integration classes formerly in `service-c` are part of
+`database-and-core`. Every shard uploads one TRX report, and `Build & Test` verifies the
+exact 1,326-test total and class partition. After the Release build, run
+`python3 scripts/test-ci-test-environment.py --check-discovery` to compare the classes
+reported by `dotnet test --list-tests` with the shard manifest. Register new classes in
+the manifest and update the expected execution counts when the suite changes.
 
 The environment is the official `mcr.microsoft.com/playwright/dotnet:v1.65.2-noble`,
 pinned to OCI index
@@ -136,7 +148,7 @@ digest is the cache identity; there is no mutable browser-cache restore key.
 
 `scripts/ci-test-environment.py prepare` pulls a missing image, verifies its platform
 and digest, and launches an actual Chromium page. `test` repeats the gates and invokes
-the unchanged full solution test command; it never skips tests on a cache hit.
+the shard or full solution test command; it never skips tests on a cache hit.
 `probe` checks real Linux tool/package/browser failure paths and nonzero/signal
 propagation. `test-ci-test-environment.py` additionally checks the host wrapper's
 digest/platform rejection, registry failure, phase reporting and exact cleanup boundary.
@@ -162,8 +174,8 @@ memory and no privileged mode. Termination stops/removes its unique wrapper name
 it never prunes other containers, networks or caches. Runner disposal is the final
 cleanup boundary after forced job cancellation.
 
-The `Prepare test browser environment`, `Verify test environment failures` and
-`Unit tests` steps separate setup time from test failures. The uploaded
+On the browser shard, the `Prepare test browser environment`, `Verify test environment
+failures` and `Unit tests` steps separate setup time from test failures. The uploaded
 `reports/ci-test-environment.json` records UTC starts, elapsed seconds, cold/warm
 identity, image/tool/browser versions and failure status, alongside the original TRX.
 Use GitHub job timestamps to measure queue delay and total job duration separately;
@@ -186,7 +198,7 @@ the job in 19m13s. The post-audio-import workload in PR #138 took 22m16s, includ
 18m52s of tests. These observations explain the dependency bottleneck and remaining
 network/test variability; they do not establish a fixed percentage improvement.
 Compare the actual post-change cold and warm reports and complete job durations,
-including all 1,415 current tests and the two 58-recording browser scenarios.
+including all 1,326 current tests and the two 58-recording browser scenarios.
 
 This helper is Linux AMD64 CI tooling. On macOS/other local hosts use the native
 verification commands and install the matching browser through

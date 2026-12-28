@@ -403,7 +403,8 @@ python3 scripts/verify-container-startup.py doctheca:startup-verify
 
 The check creates an isolated PostgreSQL 16 container/network and runtime-only synthetic credentials. Without adding `--init` or overriding the entrypoint, it checks invalid AllowCreate, missing-target default refusal, unreachable PostgreSQL, and authentication refusal for actual non-zero container exit, no HTTP listener, safe codes, no credential disclosure, and no missing-target creation. It also checks successful startup, exact health responses, a single gate invocation, and graceful SIGTERM shutdown. Containers, the network, and temporary configuration files are cleaned up. CI runs this check against the release Dockerfile image.
 
-CI uses a separately pinned Playwright environment only for the full test suite;
+CI uses a separately pinned Playwright environment only for the `service-c` browser
+shard; the other shards run the same Release tests directly on the hosted runner, and
 the production Dockerfile and this startup verifier remain unchanged. See
 [CI browser environment and rollback](verification.md#github-hosted-browser-test-environment)
 for its digest, host-tool mounts, cold/warm measurements and failure diagnostics.

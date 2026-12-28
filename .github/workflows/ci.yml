@@ -24,6 +24,29 @@ env:
   NPM_REGISTRY: https://registry.npmjs.org/
 
 jobs:
+  frontend:
+    name: Admin frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          # Matches the frontend stage of the Dockerfile.
+          node-version: 20
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Build and test admin frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+          npm test
+
   unit-tests:
     name: Unit tests (${{ matrix.shard }})
     strategy:
@@ -41,7 +64,10 @@ jobs:
         with:
           global-json-file: global.json
 
+      # The Playwright wrapper and its browser gate need the pinned Node 20; the
+      # other shards run dotnet test directly against the hosted Docker daemon.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        if: matrix.shard == 'service-c'
         with:
           # Matches the frontend stage of the Dockerfile.
           node-version: 20
@@ -51,26 +77,42 @@ jobs:
       - name: Build
         run: dotnet build src/Doctheca.sln --configuration Release
 
-      - name: Admin frontend
-        working-directory: frontend
+      - name: Resolve shard filter
+        if: matrix.shard != 'service-c'
+        id: shard
         run: |
-          npm ci
-          npm run build
-          npm test
+          filter=$(python3 scripts/ci-test-environment.py test --shard "${{ matrix.shard }}" --print-filter)
+          echo "filter=$filter" >> "$GITHUB_OUTPUT"
 
       - name: Test CI environment failure handling
-        run: python3 scripts/test-ci-test-environment.py
+        if: matrix.shard == 'service-c'
+        run: python3 scripts/test-ci-test-environment.py --check-discovery
 
       - name: Prepare test browser environment
+        if: matrix.shard == 'service-c'
         run: python3 scripts/ci-test-environment.py prepare
 
       - name: Verify test environment failures
+        if: matrix.shard == 'service-c'
         run: |
           python3 scripts/ci-test-environment.py probe
           python3 scripts/test-ci-test-environment.py --linux
 
       - name: Unit tests
+        if: matrix.shard == 'service-c'
         run: python3 scripts/ci-test-environment.py test --shard "${{ matrix.shard }}"
+
+      - name: Unit tests
+        if: matrix.shard != 'service-c'
+        env:
+          TEST_FILTER: ${{ steps.shard.outputs.filter }}
+          TRX_NAME: doctheca-ut-${{ matrix.shard }}.trx
+        run: |
+          mkdir -p reports
+          dotnet test src/Doctheca.sln --configuration Release --no-build \
+            --logger "trx;LogFileName=${TRX_NAME}" \
+            --results-directory reports \
+            --filter "${TEST_FILTER}"
 
       - name: Upload test results
         if: always()
@@ -112,12 +154,13 @@ jobs:
       - name: Container startup and failure exit
         run: python3 scripts/verify-container-startup.py doctheca:ci
 
-  # Keeps the existing required check name while depending on every parallel test shard and
-  # the container image job, then verifies that the shards together executed the full suite.
+  # Keeps the existing required check name while depending on every parallel test shard,
+  # the frontend job and the container image job, then verifies that the shards together
+  # executed the full suite.
   build-test:
     name: Build & Test
     if: always()
-    needs: [unit-tests, container-image]
+    needs: [unit-tests, frontend, container-image]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -126,23 +169,24 @@ jobs:
           persist-credentials: false
 
       - name: Require every parallel job to succeed
-        if: needs.unit-tests.result != 'success' || needs.container-image.result != 'success'
+        if: needs.unit-tests.result != 'success' || needs.frontend.result != 'success' || needs.container-image.result != 'success'
         env:
           UNIT_TESTS_RESULT: ${{ needs.unit-tests.result }}
+          FRONTEND_RESULT: ${{ needs.frontend.result }}
           CONTAINER_IMAGE_RESULT: ${{ needs.container-image.result }}
         run: |
-          echo "Unit tests: ${UNIT_TESTS_RESULT}; container image: ${CONTAINER_IMAGE_RESULT}" >&2
+          echo "Unit tests: ${UNIT_TESTS_RESULT}; frontend: ${FRONTEND_RESULT}; container image: ${CONTAINER_IMAGE_RESULT}" >&2
           exit 1
 
       - name: Download shard test results
-        if: needs.unit-tests.result == 'success' && needs.container-image.result == 'success'
+        if: needs.unit-tests.result == 'success' && needs.frontend.result == 'success' && needs.container-image.result == 'success'
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           path: test-results
           pattern: unit-test-results-*
 
       - name: Verify complete test coverage
-        if: needs.unit-tests.result == 'success' && needs.container-image.result == 'success'
+        if: needs.unit-tests.result == 'success' && needs.frontend.result == 'success' && needs.container-image.result == 'success'
         run: python3 scripts/verify-ci-test-results.py test-results
 
   # Runs only for release tags. A default-branch push runs CI only (build, tests and the

@@ -209,10 +209,22 @@ def pull_image():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("phase", choices=("prepare", "test", "probe", "cancel-probe"))
+    parser.add_argument("--print-filter", action="store_true",
+                        help="print the dotnet test filter for --shard and exit")
     selection = parser.add_mutually_exclusive_group()
     selection.add_argument("--shard", help="run one named shard from ci-test-shards.json")
     selection.add_argument("--filter", help="dotnet test filter for a sharded run")
     args = parser.parse_args()
+    if args.print_filter:
+        try:
+            if not args.shard or args.filter:
+                raise SetupError("CI_TEST_SHARD_REQUIRED")
+            test_filter, _ = test_selection(args)
+            print(test_filter)
+            return 0
+        except SetupError as error:
+            print(str(error), file=sys.stderr)
+            return 1
     REPORT.parent.mkdir(exist_ok=True)
     started = time.monotonic()
     record = json.loads(REPORT.read_text()) if REPORT.exists() else {"image": IMAGE, "phases": []}
