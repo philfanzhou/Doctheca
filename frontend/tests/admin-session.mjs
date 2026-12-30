@@ -14,11 +14,12 @@ const live = { authenticated: true, reason: 'authenticated', username: 'syntheti
 async function setup(fn, href = 'http://127.0.0.1/#docs') {
   const root = await mkdtemp(join(tmpdir(), 'doctheca-session-test-'))
   const navigations = []
+  const forms = []
   globalThis.location = { href, hash: new URL(href).hash, assign: url => navigations.push(url) }
   globalThis.history = { replaceState: (_s, _t, url) => { location.href = new URL(url, location.href).href } }
   try {
     await writeFile(join(root, 'package.json'), '{"type":"module"}')
-    await symlink(resolve('node_modules'), join(root, 'node_modules'))
+    await symlink(resolve('node_modules'), join(root, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir')
     for (const file of ['composables/useAdminSession', 'services/authApi', 'services/httpClient', 'services/error', 'services/documentApi', 'services/parseApi']) {
       const source = await readFile(`src/${file}.ts`, 'utf8')
       const js = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 } }).outputText
@@ -27,6 +28,12 @@ async function setup(fn, href = 'http://127.0.0.1/#docs') {
     }
     const module = await import(pathToFileURL(join(root, 'composables/useAdminSession.js')))
     const clients = await import(pathToFileURL(join(root, 'services/httpClient.js')))
+    globalThis.document = {
+      body: { append() {} },
+      createElement: tag => tag === 'form'
+        ? { append(input) { this.input = input }, submit() { forms.push(this) }, remove() {} }
+        : {}
+    }
     const calls = []
     clients.authHttpClient.defaults.adapter = async config => {
       calls.push(config)
@@ -34,8 +41,8 @@ async function setup(fn, href = 'http://127.0.0.1/#docs') {
     }
     const documentApi = await import(pathToFileURL(join(root, 'services/documentApi.js')))
     const parseApi = await import(pathToFileURL(join(root, 'services/parseApi.js')))
-    await fn({ documentApi, parseApi, ...module, ...clients, state: module.useAdminSession(), calls, navigations })
-  } finally { await rm(root, { recursive: true, force: true }) }
+    await fn({ documentApi, parseApi, ...module, ...clients, state: module.useAdminSession(), calls, navigations, forms })
+  } finally { delete globalThis.document; await rm(root, { recursive: true, force: true }) }
 }
 const response = (config, data) => ({ config, data: { success: true, data }, status: 200, headers: {}, statusText: 'OK' })
 // The hosted-login client's endpoint shapes (issue #70): csrf answers {"token": ...} directly
@@ -83,25 +90,22 @@ test('403 does not redirect/retry; concurrent logout sends one CSRF-protected PO
   await h.httpClient.get('/admin/forbidden').catch(() => {})
   assert.equal(h.state.status.value, 'authenticated'); assert.equal(h.state.forbiddenSignal.value, 1)
   await Promise.all([h.state.logout(), h.state.logout()])
-  const exits = h.calls.filter(c => c.url.endsWith('/logout'))
-  assert.equal(exits.length, 1); assert.equal(exits[0].headers.get('X-CSRF-TOKEN'), 'synthetic-csrf')
-  assert.equal(h.state.status.value, 'anonymous'); assert.match(h.state.message.value, /本地已退出/)
+  assert.equal(h.forms.length, 1)
+  const form = h.forms[0]
+  assert.equal(form.method, 'POST')
+  assert.equal(form.action, '/admin/auth/oidc/logout')
+  assert.equal(form.input.name, '__RequestVerificationToken')
+  assert.equal(form.input.value, 'synthetic-csrf')
+  assert.equal(h.state.status.value, 'anonymous')
+  assert.equal(h.navigations.length, 0)
 }))
-test('rejected logout keeps the failure message; response-less logout lands signed-out', () => setup(async h => {
+test('unavailable CSRF never reports a completed sign-out', () => setup(async h => {
   await h.state.initialize()
-  h.authHttpClient.defaults.adapter = async config => {
-    if (config.url.endsWith('/csrf')) return csrfResponse(config)
-    return Promise.reject(new AxiosError('rejected', undefined, config, undefined, { config, status: 400, data: { outcome: 'csrf_rejected' }, headers: {}, statusText: '' }))
-  }
-  await h.state.logout(); assert.match(h.state.message.value, /退出失败/); assert.equal(h.navigations.length, 0)
-  // A response-less failure after the POST is indistinguishable from the prepared redirect
-  // chain leaving this origin (issue #70 D4): the UI lands on the fixed signed-out result.
-  h.authHttpClient.defaults.adapter = async config => {
-    if (config.url.endsWith('/csrf')) return csrfResponse(config)
-    throw new Error('offline')
-  }
-  h.state.message.value = ''
-  await h.state.logout(); assert.equal(h.state.session.value, null); assert.deepEqual(h.navigations, ['/?authResult=signedOut'])
+  h.authHttpClient.defaults.adapter = async () => { throw new Error('offline') }
+  await h.state.logout()
+  assert.match(h.state.message.value, /退出失败/)
+  assert.equal(h.forms.length, 0)
+  assert.equal(h.navigations.length, 0)
 }))
 test('return URL is an exact whitelist and double click navigates once', () => setup(async h => {
   for (const hash of ['#search/other', '#docs/abc', '#detail/id/extra', '#detail/a?code=x', '#unknown', '#detail/%2f', '#structures/x', '#structure/a/b', '#audio/a/b']) assert.equal(h.adminReturnUrl(hash), '/')

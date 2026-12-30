@@ -616,3 +616,13 @@ Waiting callers can cancel. Budget all replicas together. A lower limit can
 increase download latency. Compare download throughput and P95 with edit
 and CRUD P95 under concurrent load before retaining a value. To roll back,
 remove the setting and restart the service.
+
+## Browser logout
+
+The admin button submits an antiforgery-protected POST as a navigation. Allow the browser
+to follow the provider redirect and registered return URI. Cross-origin XHR cannot perform
+this step. The fixed local-only page means the upstream session may still be active.
+
+For split networks, set `AdminOidc:BrowserOrigin` to the trusted provider origin without a trailing slash.
+Only authorization and logout navigation use it. Discovery, issuer validation and code exchange stay on
+the configured authority. HTTP requires an HTTP callback on the same host.

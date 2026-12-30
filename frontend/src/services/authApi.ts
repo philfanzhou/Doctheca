@@ -19,20 +19,17 @@ export async function getCsrf(): Promise<string> {
   if (!value) throw new Error('Anti-forgery credential unavailable')
   return value
 }
-export type SignOutOutcome = 'signedOut' | 'localOnly'
-export async function logout(): Promise<SignOutOutcome> {
-  try {
-    const response = await authHttpClient.post<{ outcome?: string }>('/admin/auth/oidc/logout')
-    if (response.data?.outcome === 'local_only') return 'localOnly'
-    if (response.data?.outcome === 'csrf_rejected') throw new Error('Sign-out request was rejected.')
-    return 'signedOut'
-  } catch (error) {
-    const data = (error as { response?: { data?: { outcome?: string } } })?.response?.data
-    if (data?.outcome === 'csrf_rejected') throw new Error('Sign-out request was rejected.')
-    if (data?.outcome === 'local_only') return 'localOnly'
-    // The prepared sign-out answers with a redirect chain that leaves this origin, so the
-    // browser reports a network error after the local session was revoked and the upstream
-    // logout was requested (issue #70 D4).
-    return 'signedOut'
-  }
+// The identity cookie belongs to the provider. Only top-level navigation can
+// follow the cross-origin end-session redirect with that cookie.
+export function submitLogout(token: string): void {
+  const form = document.createElement('form')
+  form.method = 'POST'
+  form.action = '/admin/auth/oidc/logout'
+  const proof = document.createElement('input')
+  proof.type = 'hidden'
+  proof.name = '__RequestVerificationToken'
+  proof.value = token
+  form.append(proof)
+  document.body.append(form)
+  try { form.submit() } finally { form.remove() }
 }
