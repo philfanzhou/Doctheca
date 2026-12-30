@@ -159,6 +159,12 @@ public static class AdminOidcEndpoints
 
     private static async Task WriteOutcomeAsync(HttpContext context, int statusCode, string outcome)
     {
+        if (context.Request.HasFormContentType && outcome == "local_only")
+        {
+            context.Response.Headers.CacheControl = "no-store";
+            context.Response.Redirect("/?authResult=localOnly");
+            return;
+        }
         context.Response.StatusCode = statusCode;
         context.Response.Headers.CacheControl = "no-store";
         await context.Response.WriteAsJsonAsync(new { outcome }, context.RequestAborted);

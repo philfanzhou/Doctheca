@@ -1,5 +1,5 @@
 import { readonly, ref } from 'vue'
-import { getSession, getCsrf, logout as logoutRequest, type AdminSession } from '../services/authApi'
+import { getSession, getCsrf, submitLogout, type AdminSession } from '../services/authApi'
 import { setAuthFailureHandlers } from '../services/httpClient'
 
 type SessionStatus = 'checking' | 'authenticated' | 'anonymous'
@@ -52,6 +52,7 @@ function readAuthResult(): void {
   }
   if (errors.length === 1 && results.length === 0) message.value = messages[errors[0]!] ?? ''
   else if (results.length === 1 && results[0] === 'signedOut' && errors.length === 0) message.value = '已退出登录。'
+  else if (results.length === 1 && results[0] === 'localOnly' && errors.length === 0) message.value = '本地已退出，SignaCore 会话可能仍然有效。'
   url.searchParams.delete('authError')
   url.searchParams.delete('authResult')
   history.replaceState(null, '', url.pathname + url.search + url.hash)
@@ -90,22 +91,15 @@ function login(): void {
 }
 async function logout(): Promise<void> {
   if (logoutPromise) return logoutPromise
-  // Invalidate initialization before requesting the credential; keep only the live session
-  // and its CSRF value until the single sign-out request has been sent.
-  generation++
-  csrfPromise = null
+  if (navigating || status.value !== 'authenticated') return
   logoutPromise = (async () => {
     try {
-      const outcome = await logoutRequest()
-      if (outcome === 'localOnly') {
-        clearSession('本地已退出，SignaCore 会话可能仍然有效。')
-        return
-      }
-      // The prepared sign-out completed upstream; land on the fixed signed-out result path so
-      // the app reloads into its signed-out state (issue #70 D4).
+      const token = await csrfCredential()
+      navigating = true
+      submitLogout(token)
       clearSession('')
-      location.assign('/?authResult=signedOut')
     } catch {
+      navigating = false
       clearSession('退出失败，请重新认证。')
     }
   })().finally(() => { logoutPromise = null })

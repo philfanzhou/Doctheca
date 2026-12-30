@@ -47,6 +47,23 @@ public static class AdminOidcRegistration
         // profile, where a Secure cookie would be refused by the browser. The antiforgery cookie
         // keeps its Strict SameSite; the session cookie stays Lax so the browser sends it on the
         // top-level sign-in redirect chain.
+        // Only the two front-channel destinations may use a separate trusted origin.
+        var browserOrigin = configuration["AdminOidc:BrowserOrigin"];
+        if (!string.IsNullOrEmpty(browserOrigin) &&
+            (!Uri.TryCreate(browserOrigin, UriKind.Absolute, out var origin)
+             || !string.IsNullOrEmpty(origin.UserInfo)
+             || browserOrigin != origin.GetLeftPart(UriPartial.Authority)
+             || !(origin.Scheme == "https" || (origin.Scheme == "http"
+                && new Uri(settings.RedirectUri).Scheme == "http" && origin.Host == new Uri(settings.RedirectUri).Host))))
+            throw new InvalidOperationException("Invalid OIDC browser origin.");
+
+        string BrowserEndpoint(string address)
+        {
+            if (string.IsNullOrEmpty(browserOrigin)) return address;
+            var endpoint = new Uri(address, UriKind.Absolute);
+            return browserOrigin + endpoint.PathAndQuery;
+        }
+
         var plainHttpProfile = settings.RedirectUri.StartsWith("http://", StringComparison.OrdinalIgnoreCase);
 
         services.AddAntiforgery(options =>
@@ -226,6 +243,7 @@ public static class AdminOidcRegistration
                 // TLS-terminating proxy would rewrite to the internal scheme and host.
                 options.Events.OnRedirectToIdentityProvider = context =>
                 {
+                    context.ProtocolMessage.IssuerAddress = BrowserEndpoint(context.ProtocolMessage.IssuerAddress);
                     context.ProtocolMessage.RedirectUri = settings.RedirectUri;
                     return Task.CompletedTask;
                 };
@@ -236,6 +254,7 @@ public static class AdminOidcRegistration
                 // protected state lands the browser on the fixed signed-out SPA result.
                 options.Events.OnRedirectToIdentityProviderForSignOut = context =>
                 {
+                    context.ProtocolMessage.IssuerAddress = BrowserEndpoint(context.ProtocolMessage.IssuerAddress);
                     context.ProtocolMessage.PostLogoutRedirectUri = settings.PostLogoutRedirectUri;
                     context.Properties.RedirectUri = AdminOidcConstants.SignedOutRedirect;
                     return Task.CompletedTask;

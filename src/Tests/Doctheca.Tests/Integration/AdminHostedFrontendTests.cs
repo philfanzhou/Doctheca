@@ -143,19 +143,11 @@ public sealed partial class AdminHostedFrontendTests(PostgreSqlFixture database,
             Assert.Equal("/", cookie.Path);
             Assert.Equal(name == AdminOidcConstants.CsrfCookie ? SameSiteAttribute.Strict : SameSiteAttribute.Lax, cookie.SameSite);
         }
-        // A top-level form follows the provider/end-session/return redirects in Chromium. The
-        // existing SPA button's cross-origin fetch behavior is covered separately below.
-        var field = h.Factory.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<Microsoft.AspNetCore.Antiforgery.AntiforgeryOptions>>().Value.FormFieldName;
-        await h.Page.EvaluateAsync("""
-            async field => {
-              const pair = await (await fetch('/admin/auth/oidc/csrf')).json();
-              const form = document.createElement('form');
-              form.method = 'POST'; form.action = '/admin/auth/oidc/logout';
-              const input = document.createElement('input');
-              input.type = 'hidden'; input.name = field; input.value = pair.token;
-              form.append(input); document.body.append(form); form.submit();
-            }
-            """, field);
+        // The shipped button must navigate through the authority, including across origins.
+        var upstream = h.Page.WaitForRequestAsync(request =>
+            new Uri(request.Url).AbsolutePath == OidcTestAuthority.EndSessionPath && request.IsNavigationRequest);
+        await h.Page.GetByRole(AriaRole.Button, new() { Name = "退出", Exact = true }).ClickAsync();
+        await upstream;
         await Assertions.Expect(h.Page.GetByRole(AriaRole.Alert)).ToContainTextAsync("已退出登录");
         Assert.Equal(0, TicketCount(h.Factory));
         var remainingNames = (await h.Context.CookiesAsync()).Select(value => value.Name).ToArray();
