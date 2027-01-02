@@ -113,7 +113,7 @@ dotnet test src/Doctheca.sln --configuration Release \
   --filter "FullyQualifiedName!~Doctheca.Tests.Integration"
 ```
 
-> Doctheca is a standalone repository; verification no longer depends on the Ruoyu.Study monorepo's `tests/integration/scripts/pre-commit.sh`. The commands above are this repository's complete local verification (see also the "Verification" section of the root `AGENTS.md`).
+> Doctheca 独立验证，不依赖 Ruoyu.Study 的 `tests/integration/scripts/pre-commit.sh`。以上命令覆盖本仓库的完整本地验证，另见[协作规范中的验证要求](../../AGENTS.md#验证)。
 
 ### GitHub-hosted browser test environment
 
