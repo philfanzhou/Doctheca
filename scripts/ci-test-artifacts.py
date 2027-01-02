@@ -84,14 +84,15 @@ def parse_discovery_output(text):
 def discover_methods():
     result = subprocess.run(
         ["dotnet", "test", SOLUTION, "--configuration", CONFIGURATION, "--no-build", "--list-tests"],
-        cwd=ROOT, capture_output=True, text=True, timeout=180)
+        cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
     require(result.returncode == 0, "INVENTORY_DISCOVERY_FAILED")
     return parse_discovery_output(result.stdout)
 
 
 def git_output(args):
     result = subprocess.run(["git", "-C", str(ROOT), *args],
-                            capture_output=True, text=True, timeout=30)
+                            capture_output=True, text=True, encoding="utf-8", errors="replace",
+                            timeout=30)
     require(result.returncode == 0, "PROVENANCE_GIT_UNAVAILABLE")
     return result.stdout.strip()
 
