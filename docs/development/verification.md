@@ -135,16 +135,43 @@ from `scripts/ci-test-shards.json` by `ci-test-environment.py test --shard <name
 the four largest classes (`StructureAudioEndpointTests`, `AdminOidcIntegrationTests`,
 `DocumentStructureEndpointTests` and `InternalAudioEndpointTests`) are partitioned by
 method, and their methods are combined with the remaining whole classes in the same
-shards. Every shard uploads one TRX report, and `Build & Test` verifies the exact
-1,326-test total and class/method partition. A shard entry lists whole classes in
-`classes` and/or fully qualified `Namespace.Class.Method` names in `methods`; discovery
-requires the methods assigned to each split class to cover every method of that class
-exactly once, and result verification rejects any result outside the shard's class or
-method selection. After the Release build, run
+shards. Every shard uploads one TRX report and a `shard-provenance.json` recording the
+checked-out commit SHA, CI run id and attempt, the Release test assembly SHA-256 and the
+uploaded TRX SHA-256. The parallel `Test inventory` job builds the same commit and runs
+`python3 scripts/ci-test-artifacts.py inventory`, which discovers the suite with
+`dotnet test --list-tests` independently of every shard report and uploads the
+`unit-test-inventory` artifact. `Build & Test` downloads the shard artifacts and the
+inventory, runs `python3 scripts/test-verify-ci-test-results.py` as a self-test, and then
+runs `python3 scripts/verify-ci-test-results.py test-results --inventory
+test-inventory/ci-test-inventory.json --expected-commit <sha> --expected-run-id <id>
+--expected-run-attempt <n>`. The verifier fails closed unless the inventory commit, run
+and attempt match the current run, every shard provenance matches the inventory commit,
+run, attempt and test assembly, and each TRX hash matches its provenance.
+
+A shard entry in `scripts/ci-test-shards.json` lists only its partition: whole classes in
+`classes` and/or fully qualified `Namespace.Class.Method` names in `methods`. The
+manifest holds no counts or totals. Verification requires every discovered method to be
+owned by exactly one shard and executed only there; repeated execution across shards is
+rejected rather than allowed implicitly. It rejects stale or duplicate entries and
+class/method overlap, and rejects any TRX result outside its owning shard or outside the
+discovered methods.
+New test methods added to a whole-class shard are therefore included automatically;
+new classes and new methods of split classes must be registered in the manifest, and
+omitting one fails verification.
+
+Each result is matched against the discovered expectation: expanded Theory cases must
+match the discovered display-name multiset exactly, including xUnit's truncated display
+names that legitimately repeat, while a method that `--list-tests` reports only by method
+name (currently the two Theories with complex object arguments) is checked at method
+level and its full case display names must be unique. Missing, duplicated or wrong test
+objects, inconsistent counters and any non-passing outcome fail. A skipped result is
+accepted only when its method is listed in the manifest's optional `allowedSkips` and a
+provenance-bound `doctheca-dedicated-evidence` record proves that method passed in a
+dedicated run; no skip is allowed otherwise. After the Release build, run
 `python3 scripts/test-ci-test-environment.py --check-discovery` to compare the classes
-and split methods reported by `dotnet test --list-tests` with the shard manifest. Register
-new classes or methods in the manifest and update the expected execution counts when
-the suite changes.
+and split methods reported by `dotnet test --list-tests` with the shard manifest locally.
+The opt-in `Browser environment measurement` workflow remains a diagnostic full-suite
+run and is not part of the required coverage gate.
 
 The environment is the official `mcr.microsoft.com/playwright/dotnet:v1.65.2-noble`,
 pinned to OCI index
@@ -209,7 +236,7 @@ the job in 19m13s. The post-audio-import workload in PR #138 took 22m16s, includ
 18m52s of tests. These observations explain the dependency bottleneck and remaining
 network/test variability; they do not establish a fixed percentage improvement.
 Compare the actual post-change cold and warm reports and complete job durations,
-including all 1,326 current tests and the two 58-recording browser scenarios.
+including every currently discovered test and the two 58-recording browser scenarios.
 
 This helper is Linux AMD64 CI tooling. On macOS/other local hosts use the native
 verification commands and install the matching browser through
