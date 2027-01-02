@@ -108,7 +108,10 @@ def unexpected_dirty_paths(status):
     for line in status.splitlines():
         if not line.strip() or line.startswith("?? "):
             continue
-        path = line[3:].strip() if len(line) > 3 else ""
+        # Porcelain v1 is "XY PATH". git_output() strips the whole output, which
+        # drops the leading space of the first line, so start after "XY" and
+        # trim the separator instead of assuming a fixed column.
+        path = line[2:].lstrip() if len(line) > 2 else ""
         if path in GENERATED_FRONTEND_DECLARATIONS:
             continue
         dirty.append(path)

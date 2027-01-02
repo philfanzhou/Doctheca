@@ -18,6 +18,12 @@ class UnexpectedDirtyPathsTests(unittest.TestCase):
         status = " M frontend/auto-imports.d.ts\n M frontend/components.d.ts\n"
         self.assertEqual(artifacts.unexpected_dirty_paths(status), [])
 
+    def test_first_line_with_stripped_leading_space_is_still_ignored(self):
+        # git_output() strips the whole status string, removing the first line's leading space.
+        status = "M frontend/components.d.ts\n M frontend/auto-imports.d.ts\n"
+        self.assertEqual(artifacts.unexpected_dirty_paths(status), [])
+        self.assertEqual(artifacts.unexpected_dirty_paths("M src/Host/Program.cs\n"), ["src/Host/Program.cs"])
+
     def test_other_tracked_modifications_are_reported(self):
         status = " M src/Host/Program.cs\n M frontend/auto-imports.d.ts\n?? ignored\n"
         self.assertEqual(artifacts.unexpected_dirty_paths(status), ["src/Host/Program.cs"])
