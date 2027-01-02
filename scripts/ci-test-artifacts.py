@@ -127,7 +127,7 @@ def source_identity(commit=None, run_id=None, run_attempt=None):
     # auto-generated declaration files tracked in the repository. Ignore only
     # those generated files; any other tracked modification fails closed.
     dirty = unexpected_dirty_paths(git_output(["status", "--porcelain", "--untracked-files=no"]))
-    require(not dirty, "PROVENANCE_SOURCE_DIRTY")
+    require(not dirty, "PROVENANCE_SOURCE_DIRTY: " + ",".join(dirty))
     assembly = ROOT / ASSEMBLY
     require(assembly.is_file(), "PROVENANCE_ASSEMBLY_MISSING")
     return {"commitSha": commit_sha, "runId": run, "runAttempt": attempt,
