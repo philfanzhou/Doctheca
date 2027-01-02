@@ -239,7 +239,9 @@ jobs:
 
       - name: Verify test result gate
         if: needs.unit-tests.result == 'success' && needs.test-inventory.result == 'success' && needs.frontend.result == 'success' && needs.container-image.result == 'success'
-        run: python3 scripts/test-verify-ci-test-results.py
+        run: |
+          python3 scripts/test-verify-ci-test-results.py
+          python3 scripts/test-ci-test-artifacts.py
 
       - name: Verify complete test coverage
         if: needs.unit-tests.result == 'success' && needs.test-inventory.result == 'success' && needs.frontend.result == 'success' && needs.container-image.result == 'success'
