@@ -44,7 +44,7 @@ Doctheca/
 │   ├── Host/                # host composition, admin auth, ServiceMantle logging, wwwroot SPA
 │   ├── Tests/               # unit & integration tests
 │   └── Doctheca.sln
-├── docs/                    # inherited Chinese documentation
+├── docs/                    # 项目文档
 ├── Dockerfile               # single-image multi-stage build (backend + frontend)
 ├── start.sh                 # Docker run script
 ├── CONTEXT.md               # domain language (Document Library)
@@ -137,7 +137,7 @@ cd frontend && npm ci && npm run build
 
 ## Documentation
 
-Inherited Chinese documentation lives under [`docs/`](docs/): service overview, module specs, integration matrix, database schema, and development guides. Domain language is in [`CONTEXT.md`](CONTEXT.md). AI collaboration conventions are in [`AGENTS.md`](AGENTS.md). These inherited documents are still in Chinese; their translation to English is tracked in [#2](https://github.com/philfanzhou/Doctheca/issues/2).
+[项目文档](docs/README.md)涵盖服务概览、模块规范、集成关系、数据库结构和开发指南。另见[领域术语](CONTEXT.md)和 [Agent 协作规范](AGENTS.md)。
 
 Contributions should follow [CONTRIBUTING.md](CONTRIBUTING.md), and vulnerabilities should be reported through [SECURITY.md](SECURITY.md).
 

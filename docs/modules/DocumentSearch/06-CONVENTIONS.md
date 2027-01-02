@@ -150,7 +150,7 @@ Field governance boundaries that must be observed when implementing Generation 2
 - Follow the project's C# style: `PascalCase` namespaces, class names, method names; `_camelCase` private fields.
 - File-scoped namespaces; remove unused `using`s.
 - Async methods return `Task` / `Task<T>` and end with the `Async` suffix; avoid `async void`.
-- Comments/logs/exception messages use **English**; business-domain values (e.g., subject names) may be in Chinese.
+- 代码注释使用中文。日志和异常消息沿用现有英文约定。学科名称等业务值可使用中文。
 - Constructor dependency injection order matches the DI container registration order.
 - Domain services do not expose `DbContext` directly or execute SQL; data access goes through repository interfaces.
 - `ISearchIndexService` is registered as a **Singleton**; `ISearchService` is registered as **Scoped**.

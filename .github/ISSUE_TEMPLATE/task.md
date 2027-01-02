@@ -1,46 +1,44 @@
 ---
-name: Task
-about: A change that can be merged on its own.
+name: 任务
+about: 一个可独立合并的改动。
 title: ''
 labels: 'type: task'
 assignees: ''
 ---
 
-<!--
-Write the title and body in English. Suggested title format: [Module] Concise action.
--->
+<!-- 标题和正文用中文。建议标题格式为「[模块] 简明动作」。 -->
 
-## Background and goal
+## 背景与目标
 
-Describe the symptom, what triggers it, and its impact. Include reproduction steps, failing output, and the affected endpoints, configuration, or deployment setup when you have them.
+说明现象、触发条件和影响。尽量附上复现步骤、失败输出和受影响的端点、配置或部署方式。
 
-Related code/docs: `src/...`, `frontend/...`, `docs/...`
+相关代码与文档见 `src/...`、`frontend/...`、`docs/...`。
 
-## Interfaces and behavior that must not change
+## 必须保持的行为与契约
 
-- State the HTTP routes, request/response JSON, error codes, JWT claims and authorization rules, database tables, migrations, object storage paths, configuration/Consul keys, or deployment details that must stay fixed.
-- If the fix has to cover several code paths, state what every path must satisfy and which shared function or module the fix belongs in.
+- 写清HTTP 路由、请求和响应 JSON、错误码、JWT claims、授权规则、数据库表、迁移、对象存储路径、配置或 Consul 键、部署方式中必须保持不变的部分。
+- 涉及多条调用路径时，说明各路径必须满足的共同条件，以及能覆盖这些路径的共用修复位置。
 
-## Scope
+## 范围
 
-- What to change.
-- **What is explicitly excluded**, especially constraints such as "do not break existing API compatibility", "do not rename tables", "do not refactor X", or "do not expose secrets".
+- 说明本次要改动的内容。
+- 列出明确排除的改动，例如保持 API 兼容、不改表名、不重构指定模块、不暴露密钥。
 
-## Acceptance criteria
+## 验收标准
 
-- Successful outcomes that can be checked one by one.
-- Applicable failure, security, authentication/authorization, migration, and concurrency outcomes; when one does not apply, write "Not applicable" and why.
-- When the API, database, or configuration is involved, state the compatibility and rollback outcome.
+- 列出可逐条验证的成功结果。
+- 说明失败、安全、认证授权、迁移和并发场景的预期结果。不适用时写明原因。
+- 涉及API、数据库或配置时，说明兼容性和回滚结果。
 
-## Documentation and compatibility impact
+## 文档与兼容性影响
 
-State whether the change affects the API, JSON, JWT/authorization, database/migrations, object storage, configuration, the admin console, containers, deployment, or English documentation; write "None" when nothing is affected.
+说明是否影响API、JSON、JWT 与授权、数据库与迁移、对象存储、配置、管理端、容器、部署或文档。没有影响时写“无”。
 
-## Dependencies
+## 依赖
 
-- GitHub native Blocked by: #NNN, or "None"
-- GitHub native Blocks: #NNN, or "None"
+- GitHub 原生 Blocked by 填 #NNN 或“无”
+- GitHub 原生 Blocks 填 #NNN 或“无”
 
-## Delivery constraints
+## 交付约束
 
-- When public behavior or usage changes, update the English README, docs, API documentation, and migration notes in the same change.
+- 公开行为或用法变化时，用中文同步更新 README、项目文档、API 文档和迁移说明。
