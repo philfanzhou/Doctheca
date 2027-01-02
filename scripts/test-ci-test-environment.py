@@ -17,10 +17,6 @@ from unittest.mock import patch
 spec = importlib.util.spec_from_file_location("ci_environment", Path(__file__).with_name("ci-test-environment.py"))
 ci = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(ci)
-verify_spec = importlib.util.spec_from_file_location("verify_results", Path(__file__).with_name("verify-ci-test-results.py"))
-verify_results = importlib.util.module_from_spec(verify_spec)
-verify_spec.loader.exec_module(verify_results)
-
 
 def split_qualified_name(qualified):
     class_name, separator, method_name = qualified.rpartition(".")
@@ -198,13 +194,13 @@ class EnvironmentFailures(unittest.TestCase):
 
     def test_shard_manifest_covers_the_suite_once(self):
         manifest = json.loads(ci.SHARD_MANIFEST.read_text())
-        self.assertEqual(manifest["total"], 1326)
+        self.assertEqual(set(manifest), {"shards"})
         full_classes = set()
         split_classes = {}
         split_owners = {}
-        expected = 0
         for name, entry in manifest["shards"].items():
             self.assertRegex(name, "^[a-z0-9-]+$")
+            self.assertEqual(set(entry) - {"classes", "methods"}, set())
             self.assertGreaterEqual(
                 len(entry["classes"]) + len(entry.get("methods") or []), 1)
             for cls in entry["classes"]:
@@ -229,8 +225,6 @@ class EnvironmentFailures(unittest.TestCase):
                     split_classes.setdefault(cls, set()).add(method)
                     filter_terms.append(f"FullyQualifiedName~{value}")
             self.assertEqual(ci.shard_filter(entry).split("|"), filter_terms)
-            expected += entry["expected"]
-        self.assertEqual(expected, 1326)
         self.assertFalse(full_classes & set(split_classes))
 
     def test_test_phase_passes_selection_to_container(self):
@@ -320,78 +314,6 @@ class EnvironmentFailures(unittest.TestCase):
         ):
             with self.subTest(entry=entry), self.assertRaises(ci.SetupError):
                 ci.shard_filter(entry)
-
-    def test_result_verification_requires_exact_counts(self):
-        def trx(cls, passed=True):
-            outcome = "Passed" if passed else "Failed"
-            passed_count = 1 if passed else 0
-            failed_count = 0 if passed else 1
-            return f"""<?xml version="1.0" encoding="utf-8"?>
-<TestRun xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
-  <TestDefinitions>
-    <UnitTest name="{cls}.Passes" id="t1"><TestMethod className="{cls}" name="Passes" /></UnitTest>
-  </TestDefinitions>
-  <Results>
-    <UnitTestResult testId="t1" testName="{cls}.Passes" outcome="{outcome}" />
-  </Results>
-  <ResultSummary>
-    <Counters total="1" executed="1" passed="{passed_count}" failed="{failed_count}" error="0"
-              timeout="0" aborted="0" notExecuted="0" />
-  </ResultSummary>
-</TestRun>"""
-        manifest = {"total": 2, "shards": {
-            "one": {"expected": 1, "classes": ["Doctheca.Tests.One"]},
-            "two": {"expected": 1, "classes": ["Doctheca.Tests.Two"]},
-        }}
-        with tempfile.TemporaryDirectory() as temporary:
-            directory = Path(temporary)
-            for shard, cls in (("one", "Doctheca.Tests.One"), ("two", "Doctheca.Tests.Two")):
-                folder = directory / f"unit-test-results-{shard}"
-                folder.mkdir()
-                (folder / "result.trx").write_text(trx(cls), encoding="utf-8")
-            verify_results.verify(directory, manifest, expected_total=2)
-            (directory / "unit-test-results-two" / "result.trx").write_text(
-                trx("Doctheca.Tests.Two", passed=False), encoding="utf-8")
-            with self.assertRaises(verify_results.VerificationError):
-                verify_results.verify(directory, manifest, expected_total=2)
-            (directory / "unit-test-results-two" / "result.trx").unlink()
-            with self.assertRaises(verify_results.VerificationError):
-                verify_results.verify(directory, manifest, expected_total=2)
-
-    def test_result_verification_enforces_method_selection(self):
-        def trx(cls, method):
-            return f"""<?xml version="1.0" encoding="utf-8"?>
-<TestRun xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
-  <TestDefinitions>
-    <UnitTest name="{cls}.{method}" id="t1"><TestMethod className="{cls}" name="{method}" /></UnitTest>
-  </TestDefinitions>
-  <Results>
-    <UnitTestResult testId="t1" testName="{cls}.{method}" outcome="Passed" />
-  </Results>
-  <ResultSummary>
-    <Counters total="1" executed="1" passed="1" failed="0" error="0"
-              timeout="0" aborted="0" notExecuted="0" />
-  </ResultSummary>
-</TestRun>"""
-        manifest = {"total": 1, "shards": {
-            "one": {"expected": 1, "classes": ["Doctheca.Tests.Two"],
-                    "methods": ["Doctheca.Tests.One.Expected"]},
-        }}
-        with tempfile.TemporaryDirectory() as temporary:
-            directory = Path(temporary)
-            folder = directory / "unit-test-results-one"
-            folder.mkdir()
-            result_path = folder / "result.trx"
-            for cls, method in (("Doctheca.Tests.One", "Expected"),
-                                ("Doctheca.Tests.Two", "Any")):
-                result_path.write_text(trx(cls, method), encoding="utf-8")
-                verify_results.verify(directory, manifest, expected_total=1)
-            for cls, method in (("Doctheca.Tests.One", "Other"),
-                                ("Doctheca.Tests.Three", "Any")):
-                result_path.write_text(trx(cls, method), encoding="utf-8")
-                with self.subTest(cls=cls, method=method), \
-                     self.assertRaises(verify_results.VerificationError):
-                    verify_results.verify(directory, manifest, expected_total=1)
 
 
 def linux_cancellation_probe():

@@ -126,6 +126,9 @@ jobs:
             --results-directory reports \
             --filter "${TEST_FILTER}"
 
+      - name: Record test result provenance
+        run: python3 scripts/ci-test-artifacts.py record-shard --shard "${{ matrix.shard }}" --results-dir reports
+
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -133,6 +136,34 @@ jobs:
           name: unit-test-results-${{ matrix.shard }}
           path: reports/
           if-no-files-found: ignore
+
+  # Discovers the test suite from the same commit's build output, independently of
+  # every shard's test report, and publishes the expectation used by Build & Test.
+  test-inventory:
+    name: Test inventory
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        with:
+          global-json-file: global.json
+
+      - name: Build
+        run: dotnet build src/Doctheca.sln --configuration Release
+
+      - name: Discover test inventory
+        run: python3 scripts/ci-test-artifacts.py inventory --output ci-test-inventory.json
+
+      - name: Upload test inventory
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: unit-test-inventory
+          path: ci-test-inventory.json
+          if-no-files-found: error
 
   container-image:
     name: Container image
@@ -167,12 +198,13 @@ jobs:
         run: python3 scripts/verify-container-startup.py doctheca:ci
 
   # Keeps the existing required check name while depending on every parallel test shard,
-  # the frontend job and the container image job, then verifies that the shards together
-  # executed the full suite.
+  # the independent discovery job, the frontend job and the container image job, then
+  # verifies that the shards together executed every discovered test against the same
+  # commit, CI run and test assembly.
   build-test:
     name: Build & Test
     if: always()
-    needs: [unit-tests, frontend, container-image]
+    needs: [unit-tests, test-inventory, frontend, container-image]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -181,25 +213,46 @@ jobs:
           persist-credentials: false
 
       - name: Require every parallel job to succeed
-        if: needs.unit-tests.result != 'success' || needs.frontend.result != 'success' || needs.container-image.result != 'success'
+        if: needs.unit-tests.result != 'success' || needs.test-inventory.result != 'success' || needs.frontend.result != 'success' || needs.container-image.result != 'success'
         env:
           UNIT_TESTS_RESULT: ${{ needs.unit-tests.result }}
+          TEST_INVENTORY_RESULT: ${{ needs.test-inventory.result }}
           FRONTEND_RESULT: ${{ needs.frontend.result }}
           CONTAINER_IMAGE_RESULT: ${{ needs.container-image.result }}
         run: |
-          echo "Unit tests: ${UNIT_TESTS_RESULT}; frontend: ${FRONTEND_RESULT}; container image: ${CONTAINER_IMAGE_RESULT}" >&2
+          echo "Unit tests: ${UNIT_TESTS_RESULT}; test inventory: ${TEST_INVENTORY_RESULT}; frontend: ${FRONTEND_RESULT}; container image: ${CONTAINER_IMAGE_RESULT}" >&2
           exit 1
 
       - name: Download shard test results
-        if: needs.unit-tests.result == 'success' && needs.frontend.result == 'success' && needs.container-image.result == 'success'
+        if: needs.unit-tests.result == 'success' && needs.test-inventory.result == 'success' && needs.frontend.result == 'success' && needs.container-image.result == 'success'
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           path: test-results
           pattern: unit-test-results-*
 
+      - name: Download test inventory
+        if: needs.unit-tests.result == 'success' && needs.test-inventory.result == 'success' && needs.frontend.result == 'success' && needs.container-image.result == 'success'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: unit-test-inventory
+          path: test-inventory
+
+      - name: Verify test result gate
+        if: needs.unit-tests.result == 'success' && needs.test-inventory.result == 'success' && needs.frontend.result == 'success' && needs.container-image.result == 'success'
+        run: python3 scripts/test-verify-ci-test-results.py
+
       - name: Verify complete test coverage
-        if: needs.unit-tests.result == 'success' && needs.frontend.result == 'success' && needs.container-image.result == 'success'
-        run: python3 scripts/verify-ci-test-results.py test-results
+        if: needs.unit-tests.result == 'success' && needs.test-inventory.result == 'success' && needs.frontend.result == 'success' && needs.container-image.result == 'success'
+        env:
+          EXPECTED_COMMIT: ${{ github.sha }}
+          EXPECTED_RUN_ID: ${{ github.run_id }}
+          EXPECTED_RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          python3 scripts/verify-ci-test-results.py test-results \
+            --inventory test-inventory/ci-test-inventory.json \
+            --expected-commit "${EXPECTED_COMMIT}" \
+            --expected-run-id "${EXPECTED_RUN_ID}" \
+            --expected-run-attempt "${EXPECTED_RUN_ATTEMPT}"
 
   # Runs only for release tags. A default-branch push runs CI only (build, tests and the
   # single-platform image check) and never publishes an image.
